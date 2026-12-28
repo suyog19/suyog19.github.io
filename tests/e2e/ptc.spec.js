@@ -25,14 +25,17 @@ test('direct access only, anchored navigation and mobile reading order', async (
     await expect(page.locator('#nav')).toBeVisible({ visible: width > 850 });
     const layout = await page.evaluate(() => {
       const preview = document.querySelector('main article').getBoundingClientRect();
+      const backing = document.querySelector('.preview-back').getBoundingClientRect();
+      const caption = document.querySelector('.preview-caption');
       const heading = document.querySelector('h1').getBoundingClientRect();
       return {
+        captionClear: caption.getBoundingClientRect().top > backing.bottom,
         overflow: document.documentElement.scrollWidth > innerWidth,
         stacked: preview.top >= heading.bottom,
         links: [...document.links].every(link => link.hash && document.getElementById(link.hash.slice(1))),
       };
     });
-    expect(layout).toEqual({ overflow: false, stacked: width <= 850, links: true });
+    expect(layout).toEqual({ captionClear: true, overflow: false, stacked: width <= 850, links: true });
   }
   await menu.focus();
   await page.keyboard.press('Enter');
