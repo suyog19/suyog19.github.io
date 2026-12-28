@@ -1,8 +1,8 @@
 schema_version: 2
 process:
   source: suyog19/software-engineering-process
-  version: 1.4.1
-  revision: 9f023d4bfd11552b17175698892efe6d9402e4f8
+  version: 1.6.0
+  revision: 3f84b57d94f1785186c0678016e10868a5183767
   profile: frontend
 repository:
   name: suyog19/suyog19.github.io

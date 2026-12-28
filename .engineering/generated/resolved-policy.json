@@ -37,21 +37,18 @@
     },
     "controls": {
       "agent_execution_security": {
-        "audit_log_required": true,
+        "audit_log_required": false,
         "credential_isolation_required": true,
         "destructive_action_requires_explicit_authorization": true,
         "enabled": true,
         "external_mutation_requires_explicit_authorization": true,
         "least_privilege": true,
-        "network_allowlist_required": true,
-        "network_default": "deny",
+        "network_allowlist_required": false,
+        "network_default": "platform",
         "production_credentials_prohibited": true,
         "prompt_injection_resistance_required": true,
-        "protected_requires_enforced_isolation": true,
-        "sandbox_required_for": [
-          "Standard",
-          "Protected"
-        ],
+        "protected_requires_enforced_isolation": false,
+        "sandbox_required_for": [],
         "semantics": "locked",
         "tool_allowlist_required": true,
         "tool_default": "deny",
@@ -134,7 +131,7 @@
     },
     "process": {
       "source": "suyog19/software-engineering-process",
-      "version": "1.4.1"
+      "version": "1.6.0"
     },
     "schema_version": 1
   },

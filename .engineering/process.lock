@@ -1,21 +1,21 @@
 {
-  "generated_at": "2026-12-28T10:00:06.113723+00:00",
+  "generated_at": "2026-12-28T11:39:51.005550+00:00",
   "generated_files": {
-    ".engineering/generated/resolved-policy.json": "sha256:2b3369e23870769e6e004cfbd61d3dbdbcbdf9169ef08a6c04f2f2be9275e66a",
+    ".engineering/generated/resolved-policy.json": "sha256:1dc00ddade61e8489754905d3caaceafdb76cea3c48a844b15b78bdc5a66d91a",
     ".engineering/skills/architecture-review/SKILL.md": "sha256:54680e22888f28b40390c5f402fafa7cc5338f3a8db6ebd29ebfac62a854b0e1",
     ".engineering/skills/functional-qa/SKILL.md": "sha256:6da8f6d1ee5eccca9a0fd2521e55c0a0ac25af0e352a2eda66a5e326a43d30e1",
     ".engineering/skills/independent-review/SKILL.md": "sha256:4bc27a2d7fe30507d6ce83db616b2c23baa507defea62e8e673d64dd85b17695",
     ".engineering/skills/non-functional-qa/SKILL.md": "sha256:17c61ad036e624b67b4f669ad239b9b6dd280b11765186d1083da69d2bdaac56",
     ".engineering/skills/senior-ux-review/SKILL.md": "sha256:75b065163fc2a9881c92f3b9cc5badae4f9d7aae5afb9a1ecae1add890d7bde7",
     ".engineering/skills/solution-sufficiency/SKILL.md": "sha256:292981093e0eec05133681f7d4ec77f0828a8547dd38d22ca2c4ca096e90942d",
-    ".github/workflows/process-validation.yml": "sha256:a7573ec2b58b3f2bf366c213a6ce4a119d7ae140091d9d176fb3f0ac7a9a6707",
-    "AGENTS.md": "sha256:ae6af6d93f7b6cf31d5cab2d540771b751eb4447be0a4c02f60b29c4e7db9971",
-    "CLAUDE.md": "sha256:4477761b264088ee66a7eb3894ee226622f1dad9c4d3fce10cc096b0bd37ae12"
+    ".github/workflows/process-validation.yml": "sha256:5bcce4cd7d051c71ebcf8f938e90f6d07126833afd204ffcf625fa6abe725eb7",
+    "AGENTS.md": "sha256:125ef0073820a4b574a6e3737e50a3cdfe40d01b30b272ad5b0e1f6374ed5163",
+    "CLAUDE.md": "sha256:9e36bffa4edb0963f57db4ac8e761c2241b71e12dfcf8a73a4bb6823d55a8fb4"
   },
-  "manifest_digest": "sha256:96259b9a05ea74ed96f9b63feb0f5535862186f01faccaece7d0dee8d4f6a129",
-  "policy_digest": "sha256:77cee395ba2c454e61d7b3a84e6998397c537f04e57c6650880cd53c327be0f4",
-  "revision": "9f023d4bfd11552b17175698892efe6d9402e4f8",
+  "manifest_digest": "sha256:1a84d59157fe7b1eb7a99925f0d169caaac9c5d200ff196602e6bbc14dbf40c6",
+  "policy_digest": "sha256:1c78a4eb91ce7506487e73da92ba4184bf199edd4eb196f349de1c475e0c151b",
+  "revision": "3f84b57d94f1785186c0678016e10868a5183767",
   "schema_version": 1,
   "source": "suyog19/software-engineering-process",
-  "version": "1.4.1"
+  "version": "1.6.0"
 }
