@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="connect-src https://api-dev.suyogjoshi.com; form-action 'none'; base-uri 'none'">
   <meta name="description" content="Preview a personalized weekly newsletter about the technology topics you choose." />
   <title>Personal Tech Newsletter | Software Signal by Suyog Joshi</title>
   <link rel="canonical" href="https://suyogjoshi.com/ptn/" />
@@ -16,6 +16,7 @@
   <meta name="twitter:title" content="Personal Tech Newsletter | Software Signal by Suyog Joshi" />
   <meta name="twitter:description" content="Preview a personalized weekly newsletter about the technology topics you choose." />
   <meta name="referrer" content="no-referrer">
+  <script src="../js/ptn.js?v=747"></script>
   <link rel="stylesheet" href="../css/base.css?v=650">
   <link rel="stylesheet" href="../css/components.css?v=607">
   <link rel="stylesheet" href="../css/pages.css?v=650">
@@ -23,13 +24,12 @@
   <link rel="stylesheet" href="../css/ptn.css">
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <link rel="icon" type="image/x-icon" href="../favicon.ico">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap">
-  <script defer src="../js/ptn.js"></script>
+
   <script defer src="../js/script.js"></script>
 </head>
 <body class="ptc ptn">
   <a class="ptc-skip" href="#main">Skip to content</a>
-  <div class="demo-banner">In development &middot; Early-access form is a demo only</div>
+  <div class="demo-banner">In development &middot; Test form only</div>
   <header class="ptc-header">
     <div class="ptc-wrap ptc-header-inner">
       <a class="ptc-brand" href="#home" aria-label="Software Signal by Suyog Joshi — page top"><span class="ptc-brand-mark" aria-hidden="true">SS</span><span><span class="brand-name">Software Signal</span><span class="brand-sub">By Suyog Joshi</span></span></a>
@@ -229,54 +229,62 @@
           <p class="eyebrow">Early access</p>
           <h2>Help shape a newsletter worth your time.</h2>
           <p>We're building Personal Tech Newsletter for people who want to stay informed without spending hours searching.</p>
-          <p>Try the demo with a test email address. No information is sent or saved.</p>
+          <p id="test-info">This preview is for testing only. No information is saved or sent.</p>
           <div class="founder">
             <strong>Built by Suyog Joshi</strong>
             <p>Software Signal explores technology and the engineering practices that make it useful and reliable.</p>
           </div>
         </div>
-        <div class="waitlist" role="form" aria-labelledby="demo-heading" id="interest-form">
+        <div class="waitlist" role="form" aria-labelledby="demo-heading" id="interest-form" aria-describedby="demo-note">
           <h3 id="demo-heading">Express your interest</h3>
-          <p class="form-caption">Demo only. Trying this form won't register you for early access.</p>
-          <div class="form-grid">
+          <p class="form-caption" id="demo-note">Demo only. Trying this form won't register you for early access.</p>
+          <div class="form-grid" id="proof-panel" hidden>
+            <p class="form-caption" id="proof-note" tabindex="-1"></p>
+            <button class="btn ptc-btn" id="proof-action" type="button" disabled></button>
+            <button class="ptc-resend" type="button" id="return-to-form">Return to the waitlist</button>
+          </div>
+          <div class="form-grid" id="registration">
             <div class="ptc-field">
               <label for="email">Email address</label>
-              <input type="email" id="email" autocomplete="off" placeholder="you@example.com" required aria-describedby="email-error">
+              <input type="email" id="email" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="you@example.com" required aria-describedby="demo-note email-error">
               <p id="email-error" role="alert" hidden></p>
             </div>
             <div class="ptc-field">
               <label for="role">Professional role <span class="ptc-optional">(optional)</span></label>
               <select id="role" autocomplete="off">
                 <option value="">Select your role</option>
-                <option>Software engineer / developer</option>
-                <option>AI / data practitioner</option>
-                <option>Architect / technical lead</option>
-                <option>Engineering manager / leader</option>
-                <option>Technology professional</option>
-                <option>Other</option>
+                <option value="developer">Software engineer / developer</option>
+                <option value="AI/data practitioner">AI / data practitioner</option>
+                <option value="architect">Architect / technical lead</option>
+                <option value="engineering manager/leader">Engineering manager / leader</option>
+                <option value="technology professional">Technology professional</option>
+                <option value="other">Other</option>
               </select>
             </div>
             <fieldset class="ptc-field">
               <legend class="group-label">Technology interests <span class="ptc-optional">(optional, select any)</span></legend>
               <div class="check-grid">
-                <label class="ptc-check"><input type="checkbox" autocomplete="off">AI &amp; Machine Learning</label>
-                <label class="ptc-check"><input type="checkbox" autocomplete="off">AI-Assisted Software Engineering</label>
-                <label class="ptc-check"><input type="checkbox" autocomplete="off">Software Engineering &amp; Architecture</label>
-                <label class="ptc-check"><input type="checkbox" autocomplete="off">Cloud &amp; Platform Engineering</label>
-                <label class="ptc-check"><input type="checkbox" autocomplete="off">Data Engineering &amp; Analytics</label>
-                <label class="ptc-check"><input type="checkbox" autocomplete="off">Cybersecurity &amp; Privacy</label>
-                <label class="ptc-check"><input type="checkbox" autocomplete="off">Engineering Leadership</label>
-                <label class="ptc-check"><input type="checkbox" autocomplete="off">Financial Technology</label>
+                <label class="ptc-check"><input type="checkbox" autocomplete="off" value="ai">AI &amp; Machine Learning</label>
+                <label class="ptc-check"><input type="checkbox" autocomplete="off" value="ai-se">AI-Assisted Software Engineering</label>
+                <label class="ptc-check"><input type="checkbox" autocomplete="off" value="se">Software Engineering &amp; Architecture</label>
+                <label class="ptc-check"><input type="checkbox" autocomplete="off" value="cloud">Cloud &amp; Platform Engineering</label>
+                <label class="ptc-check"><input type="checkbox" autocomplete="off" value="data">Data Engineering &amp; Analytics</label>
+                <label class="ptc-check"><input type="checkbox" autocomplete="off" value="security">Cybersecurity &amp; Privacy</label>
+                <label class="ptc-check"><input type="checkbox" autocomplete="off" value="leadership">Engineering Leadership</label>
+                <label class="ptc-check"><input type="checkbox" autocomplete="off" value="fintech">Financial Technology</label>
               </div>
             </fieldset>
             <div class="pilot">
-              <label class="ptc-check"><input id="consent" type="checkbox" autocomplete="off" required aria-describedby="consent-error">I agree to be contacted about PTN early access and product updates.</label>
-              <p id="consent-error" role="alert" hidden>Check the contact consent box to try the demo.</p>
+              <label class="ptc-check"><input id="consent" type="checkbox" autocomplete="off" required aria-describedby="consent-error"><span>I agree that Software Signal may use my email, role and selected interests to manage my Personal Tech Newsletter waitlist registration and contact me about early access. I can withdraw at any time. This does not subscribe me to a newsletter.</span></label>
+              <p id="consent-error" role="alert" hidden>Check the consent box to continue.</p>
             </div>
+            <p class="privacy" id="privacy-info" hidden>To withdraw, choose Withdraw registration on the simulated test link. <a href="../privacy/">Privacy notice</a></p>
             <button id="preview-submit" type="button" class="btn ptc-btn" disabled>Try the waitlist demo</button>
-            <noscript>Enable JavaScript to try the demo.</noscript>
-            <div class="form-result" role="status" tabindex="-1" hidden>Demo complete. You haven't joined a waitlist. No information was saved or sent.</div>
+            <button class="ptc-resend" type="button" id="resend" hidden disabled aria-describedby="resend-note">Request another link</button>
+            <p id="resend-note" class="privacy" hidden>Use just the test email above to request another confirmation or withdrawal link. Allow 24 hours between requests.</p>
+            <noscript>Enable JavaScript to use the waitlist.</noscript>
           </div>
+          <div class="form-result" id="form-result" role="status" tabindex="-1" hidden></div>
         </div>
       </div>
     </section>
@@ -297,7 +305,7 @@
       </div>
       <div class="ptc-footer-bottom">
         <p>© 2026 Suyog Joshi · Personal Tech Newsletter</p>
-        <p class="footer-status" id="product-status">In development &middot; Demo form only</p>
+        <p class="footer-status" id="product-status">In development &middot; Test form only</p>
       </div>
     </div>
   </footer>
