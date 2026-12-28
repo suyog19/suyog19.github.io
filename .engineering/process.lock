@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T09:53:10.795344+00:00",
+  "generated_at": "2026-12-28T11:39:51.005550+00:00",
   "generated_files": {
     ".engineering/generated/resolved-policy.json": "sha256:1dc00ddade61e8489754905d3caaceafdb76cea3c48a844b15b78bdc5a66d91a",
     ".engineering/skills/architecture-review/SKILL.md": "sha256:54680e22888f28b40390c5f402fafa7cc5338f3a8db6ebd29ebfac62a854b0e1",
@@ -12,7 +12,7 @@
     "AGENTS.md": "sha256:125ef0073820a4b574a6e3737e50a3cdfe40d01b30b272ad5b0e1f6374ed5163",
     "CLAUDE.md": "sha256:9e36bffa4edb0963f57db4ac8e761c2241b71e12dfcf8a73a4bb6823d55a8fb4"
   },
-  "manifest_digest": "sha256:73c92ac8a89591954cb21688e48bd8dd2952d3b54191508f00c6c035f37d5372",
+  "manifest_digest": "sha256:1a84d59157fe7b1eb7a99925f0d169caaac9c5d200ff196602e6bbc14dbf40c6",
   "policy_digest": "sha256:1c78a4eb91ce7506487e73da92ba4184bf199edd4eb196f349de1c475e0c151b",
   "revision": "3f84b57d94f1785186c0678016e10868a5183767",
   "schema_version": 1,

@@ -1,0 +1,116 @@
+name: Dev review evidence
+
+# Re-run this protected push on the current dev tip. No default-branch
+# dispatch, PR-supplied workflow, deployment, or write permission is needed.
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+    paths:
+      - .github/workflows/dev-evidence.yml
+      - .github/evidence/**
+      - tests/test_dev_evidence.py
+
+permissions:
+  contents: read
+
+jobs:
+  adapter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test request, decision and validation boundaries
+        env:
+          CHECK_RUNNER_IDENTITY: '1'
+        run: python -m unittest tests/test_dev_evidence.py
+
+  validation:
+    needs: adapter
+    if: github.event_name == 'push' && github.run_attempt > 1 && github.ref_protected
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      bundle: ${{ steps.validate.outputs.bundle }}
+      attempt: ${{ steps.validate.outputs.attempt }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install the protected base's pinned process
+        run: python .github/evidence/assure.py install
+      - name: Resolve owner request and exact Git diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .github/evidence/assure.py plan
+      - name: Run repository validation without API credentials
+        id: validate
+        run: python .github/evidence/assure.py validate
+      - uses: actions/upload-artifact@v4
+        id: upload
+        if: always()
+        with:
+          name: validation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/objective/
+          if-no-files-found: error
+          retention-days: 30
+
+  readiness:
+    needs: validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+      pull-requests: read
+    env:
+      VALIDATION_ATTEMPT: ${{ needs.validation.outputs.attempt }}
+      VALIDATION_DIGEST: ${{ needs.validation.outputs.bundle }}
+      VALIDATION_ARTIFACT: ${{ needs.validation.outputs.artifact }}
+    steps:
+      - name: Pause for exact-bundle review before the single decision attempt
+        if: github.run_attempt == env.VALIDATION_ATTEMPT
+        run: |
+          echo 'Review the validation summary and logs. Submit the required PR verdicts.'
+          echo 'After the last decision, re-run failed jobs once. See docs/engineering/dev-evidence.md.'
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python .github/evidence/assure.py install
+      - uses: actions/download-artifact@v4
+        with:
+          name: validation-${{ github.run_id }}-${{ needs.validation.outputs.attempt }}
+          path: ${{ runner.temp }}/objective/
+      - name: Verify immutable logs, authenticated decisions and current PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .github/evidence/assure.py join
+      - uses: actions/upload-artifact@v4
+        with:
+          name: readiness-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review/
+          retention-days: 30
+          if-no-files-found: error
