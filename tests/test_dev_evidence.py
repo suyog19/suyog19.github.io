@@ -178,7 +178,7 @@ class EvidenceTests(unittest.TestCase):
                                            check=True, capture_output=True)
                     self.assertEqual(control.read_text(), "trusted")
                     self.assertEqual(tracked.read_bytes(), original)
-                    self.assertEqual(assure.git("-C", str(source), "rev-parse", "HEAD"), head)
+                    self.assertEqual((source / ".git/HEAD").read_text().strip(), head)
 
 
 if __name__ == "__main__":
