@@ -1,7 +1,7 @@
 # Frontend validation and test context
 
 The repository has no build or lint step. Select validation proportionally to the
-changed paths and the Effective Obligation Set. The complete public SEO safety net
+changed paths and the risks they introduce. The complete public SEO safety net
 is:
 
 ```powershell

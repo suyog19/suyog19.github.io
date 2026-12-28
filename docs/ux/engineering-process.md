@@ -1,7 +1,6 @@
 # Repository UX engineering process
 
-This document preserves the frontend repository's UX mechanics and supplements
-the canonical frontend profile. `docs/ux/README.md`, `site-ux-direction.md`, page
+This guide describes the website's UX review practices. `docs/ux/README.md`, `site-ux-direction.md`, page
 family documents, `ux-change-brief.md`, and `rendered-review.md` remain the
 authoritative detailed UX context.
 
