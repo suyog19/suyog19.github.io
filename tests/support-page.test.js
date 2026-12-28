@@ -11,7 +11,7 @@ test('support page implements the approved hierarchy and public metadata', () =>
   assert.match(html, /<title>Support the Work \| Suyog Joshi<\/title>/);
   assert.match(html, /<link rel="canonical" href="https:\/\/suyogjoshi\.com\/support\/"/);
   assert.match(html, /<meta property="og:url" content="https:\/\/suyogjoshi\.com\/support\/"/);
-  assert.match(html, /<meta name="twitter:card" content="summary_large_image"/);
+  assert.match(html, /<meta name="twitter:card" content="summary"/);
   assert.match(html, /G-PKL56GJ38H/);
   assert.equal((html.match(/<h1\b/g) || []).length, 1);
 
