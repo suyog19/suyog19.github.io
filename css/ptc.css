@@ -130,8 +130,9 @@
   align-items: center;
 }
 .ptc .ptc-hero h1 {
-  font-size: clamp(3.15rem, 6.15vw, 5.45rem);
-  line-height: 1.025;
+  font-size: clamp(3rem, 5.1vw, 4.4rem);
+  text-wrap: balance;
+  line-height: 1.09;
   letter-spacing: -.055em;
   margin-bottom: 24px;
 }
@@ -143,7 +144,7 @@
   max-width: 500px;
   margin-bottom: 13px;
 }
-.ptc .ptc-hero .ptc-description { max-width: 470px; font-size: .98rem; margin-bottom: 30px; }
+.ptc .ptc-hero .ptc-tagline { font-weight: 600; color: var(--color-signal); margin-bottom: 30px; }
 .ptc .hero-actions { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
 .ptc .hero-note { font-size: .78rem; color: #686868; margin-top: 15px; }
 .ptc .hero-preview {
@@ -535,7 +536,7 @@
 
 @media (max-width: 1050px) {
   .ptc .ptc-hero { gap: 47px; padding-top: 70px; padding-bottom: 72px; }
-  .ptc .ptc-hero h1 { font-size: clamp(3.1rem, 6.3vw, 4.8rem); }
+  .ptc .ptc-hero h1 { font-size: clamp(2.65rem, 5.1vw, 3.35rem); }
   .ptc .ptc-split { gap: 65px; }
   .ptc .ptc-section, .ptc .ptc-dark, .ptc .ptc-signup { padding: 75px 0; }
   .ptc .focus-layout, .ptc .signup-grid { gap: 45px; }
@@ -552,8 +553,8 @@
   .ptc .ptc-nav { display: flex; flex-basis: 100%; padding: 0 0 16px; flex-wrap: wrap; }
   .ptc .ptc-menu-toggle:not([hidden]) + .ptc-nav:not(.is-open) { display: none; }
   .ptc .ptc-hero { grid-template-columns: 1fr; gap: 39px; padding: 57px 0 64px; }
-  .ptc .ptc-hero h1 { font-size: clamp(3.5rem, 10vw, 5.4rem); }
-  .ptc .ptc-hero .ptc-lede, .ptc .ptc-hero .ptc-description { max-width: 600px; }
+  .ptc .ptc-hero h1 { font-size: clamp(3rem, 7.6vw, 4rem); }
+  .ptc .ptc-hero .ptc-lede { max-width: 600px; }
   .ptc .hero-preview { max-width: 570px; }
   .ptc .preview-content { padding: 25px; }
   .ptc .ptc-split, .ptc .focus-layout, .ptc .signup-grid { grid-template-columns: 1fr; gap: 29px; }
@@ -584,9 +585,9 @@
   .ptc .ptc-nav { gap: 16px; align-items: flex-start; flex-direction: column; }
   .ptc .ptc-nav .ptc-btn { width: 100%; }
   .ptc .ptc-hero { padding: 43px 0 53px; gap: 31px; }
-  .ptc .ptc-hero h1 { font-size: clamp(2.35rem, 11vw, 4rem); margin-bottom: 20px; }
+  .ptc .ptc-hero h1 { font-size: clamp(2rem, 10.7vw, 4rem); margin-bottom: 20px; }
   .ptc .ptc-hero .ptc-lede { font-size: 1.07rem; }
-  .ptc .ptc-hero .ptc-description { font-size: .91rem; margin-bottom: 23px; }
+  .ptc .ptc-hero .ptc-tagline { font-size: .91rem; margin-bottom: 23px; }
   .ptc .hero-actions { gap: 13px; align-items: flex-start; flex-direction: column; }
   .ptc .hero-note { margin-top: 12px; line-height: 1.5; }
   .ptc .preview-top { padding: 13px 15px; }
