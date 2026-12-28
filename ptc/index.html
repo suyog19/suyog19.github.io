@@ -15,24 +15,15 @@
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Personal Technology Companion | Software Signal by Suyog Joshi" />
   <meta name="twitter:description" content="Explore Personal Technology Companion, a product in development for personalized technology monitoring, lifecycle alerts and briefings tailored to your work." />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <meta name="referrer" content="no-referrer">
   <link rel="stylesheet" href="../css/base.css?v=650">
   <link rel="stylesheet" href="../css/components.css?v=607">
   <link rel="stylesheet" href="../css/pages.css?v=650">
   <link rel="stylesheet" href="../css/ptc.css">
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <link rel="icon" type="image/x-icon" href="../favicon.ico">
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-PKL56GJ38H"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-PKL56GJ38H');
-  </script>
+  <script src="../js/ptc.js"></script>
   <script defer src="../js/script.js"></script>
-  <script defer src="../js/ptc.js"></script>
 </head>
 <body class="ptc">
   <a class="ptc-skip" href="#main">Skip to content</a>
@@ -232,7 +223,7 @@
           <p class="eyebrow">Early access</p>
           <h2 id="signup-heading">Let’s build something genuinely useful.</h2>
           <p>Personal Technology Companion is currently under development. If staying meaningfully informed is a challenge you recognize, I’d love to hear what would help you.</p>
-          <p>We plan to invite people to try Companion before launch. The waitlist below is a demo.</p>
+          <p id="access-plan">We plan to invite people to try Companion before launch. The waitlist below is a demo.</p>
           <aside class="founder" aria-label="A note from the founder">
             <p class="eyebrow">A note from the founder</p>
             <p class="ptc-quote">“As a software engineer, I’ve often felt that the challenge isn’t finding more information. It’s finding the right information, understanding it, and knowing when it matters. That’s the problem I want Companion to help solve.”</p>
@@ -245,14 +236,19 @@
             </div>
           </aside>
         </div>
-        <!-- A demo group has no submission mechanism, even if scripts fail. -->
+        <!-- Ownerless controls cannot submit on navigation or script failure. -->
         <div class="waitlist" id="interest-form" role="form" aria-labelledby="demo-heading" aria-describedby="demo-note">
           <h3 id="demo-heading">Join the early-access waitlist</h3>
           <p class="form-caption" id="demo-note"><strong>Demo only.</strong> Enter a sample email to try the form. No registration will occur. Nothing you enter will be saved or sent.</p>
           <noscript>
             <p class="form-caption">JavaScript is off. You can explore the fields, but the demo confirmation is unavailable.</p>
           </noscript>
-          <div class="form-grid">
+          <div class="form-grid" id="proof-panel" hidden>
+            <p class="form-caption" id="proof-note" tabindex="-1"></p>
+            <button class="btn ptc-btn" id="proof-action" type="button" disabled></button>
+            <button class="ptc-resend" type="button" id="return-to-form">Return to the waitlist</button>
+          </div>
+          <div class="form-grid" id="registration">
             <div class="ptc-field">
               <label for="email">Email address <span aria-hidden="true">*</span></label>
               <input id="email" type="email" required aria-describedby="demo-note email-error" placeholder="you@example.com" autocomplete="off" spellcheck="false">
@@ -260,37 +256,44 @@
             </div>
             <div class="ptc-field">
               <label for="role">Professional role <span class="ptc-optional">(optional)</span></label>
-              <select id="role">
+              <select id="role" autocomplete="off">
                 <option value="">Select your role</option>
-                <option>Software developer</option>
-                <option>Technical lead</option>
-                <option>Architect</option>
-                <option>Engineering manager / leader</option>
-                <option>AI / ML practitioner</option>
-                <option>Student / learner</option>
-                <option>Other</option>
+                <option value="developer">Software developer</option>
+                <option value="technical lead">Technical lead</option>
+                <option value="architect">Architect</option>
+                <option value="engineering manager/leader">Engineering manager / leader</option>
+                <option value="AI/ML practitioner">AI / ML practitioner</option>
+                <option value="student/learner">Student / learner</option>
+                <option value="other">Other</option>
               </select>
             </div>
             <fieldset class="ptc-field">
               <legend class="group-label">What would you find most useful? <span class="ptc-optional">(optional)</span></legend>
               <div class="check-grid">
-                <label class="ptc-check"><input type="checkbox" value="monitoring">Technology monitoring</label>
-                <label class="ptc-check"><input type="checkbox" value="lifecycle">Lifecycle and upgrade alerts</label>
-                <label class="ptc-check"><input type="checkbox" value="discovery">Technology discovery</label>
-                <label class="ptc-check"><input type="checkbox" value="evaluation">Technology evaluation</label>
-                <label class="ptc-check"><input type="checkbox" value="learning">Continuous learning</label>
-                <label class="ptc-check"><input type="checkbox" value="research">Technology research</label>
+                <label class="ptc-check"><input type="checkbox" autocomplete="off" value="monitoring">Technology monitoring</label>
+                <label class="ptc-check"><input type="checkbox" autocomplete="off" value="lifecycle">Lifecycle and upgrade alerts</label>
+                <label class="ptc-check"><input type="checkbox" autocomplete="off" value="discovery">Technology discovery</label>
+                <label class="ptc-check"><input type="checkbox" autocomplete="off" value="evaluation">Technology evaluation</label>
+                <label class="ptc-check"><input type="checkbox" autocomplete="off" value="learning">Continuous learning</label>
+                <label class="ptc-check"><input type="checkbox" autocomplete="off" value="research">Technology research</label>
               </div>
             </fieldset>
             <div class="ptc-field">
               <label for="challenge">What is your biggest challenge in staying informed? <span class="ptc-optional">(optional)</span></label>
               <textarea id="challenge" autocomplete="off" spellcheck="false" placeholder="Tell us in your own words…"></textarea>
             </div>
-            <label class="ptc-check pilot"><input type="checkbox" id="pilot">I’m interested in participating in an early product pilot.</label>
+            <p class="privacy" id="challenge-hint" hidden>Up to 500 characters. For this test, leave blank or use only &ldquo;Synthetic challenge&rdquo;.</p>
+            <label class="ptc-check pilot"><input type="checkbox" id="pilot" autocomplete="off">I’m interested in participating in an early product pilot.</label>
+            <div id="terms" hidden>
+              <label class="ptc-check"><input type="checkbox" id="consent" aria-required="true" autocomplete="off"><span>I agree that Software Signal may use my email and the optional details I provide to manage my Personal Technology Companion waitlist registration and contact me about early access and pilot opportunities. I can withdraw at any time. This does not subscribe me to a newsletter.</span></label>
+              <p class="privacy">Use the withdrawal link in your early access message and choose Withdraw registration. Test messages are simulated. <span id="privacy-link"></span></p>
+            </div>
             <button class="btn ptc-btn" id="preview-submit" type="button" disabled>Join the waitlist <span class="ptc-arrow" aria-hidden="true">→</span></button>
-            <p class="privacy">Demo only. This button will not add you to a waitlist.</p>
-            <div class="form-result" id="form-result" role="status" tabindex="-1" hidden>Demo complete. No registration occurred. No information was saved or transmitted.</div>
+            <button class="ptc-resend" id="resend" type="button" hidden>Request another link</button>
+            <p id="resend-note" class="privacy" hidden>Use only the email above for a new confirmation or withdrawal link. Allow 24 hours between requests.</p>
+            <p class="privacy" id="demo-privacy">Demo only. This button will not add you to a waitlist.</p>
           </div>
+          <div class="form-result" id="form-result" role="status" tabindex="-1" hidden>Demo complete. No registration occurred. No information was saved or transmitted.</div>
         </div>
       </div>
     </section>
@@ -311,7 +314,7 @@
       </div>
       <div class="ptc-footer-bottom">
         <p>© 2026 Suyog Joshi · Personal Technology Companion</p>
-        <p class="footer-status">In development &middot; Demo form only</p>
+        <p class="footer-status" id="product-status">In development &middot; Demo form only</p>
       </div>
     </div>
   </footer>

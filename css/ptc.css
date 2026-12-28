@@ -3,7 +3,7 @@
   --ptc-warning: #9a3412;
   line-height: 1.65;
 }
-.ptc [hidden] { display: none; }
+.ptc [hidden], .ptc .waitlist [hidden] { display: none; }
 .ptc :is(button, input, textarea, select) { font: inherit; }
 .ptc :is(h1, h2) {
   font: 700 clamp(2rem, 3.7vw, 3.4rem)/1.13 var(--font-serif);
@@ -494,6 +494,26 @@
 .ptc .waitlist .pilot { padding-block: 9px; border-block: 1px solid var(--color-border); }
 .ptc .waitlist .ptc-btn { width: 100%; font-size: .87rem; min-height: 48px; }
 .ptc .privacy { font-size: .71rem; line-height: 1.55; margin: 0; color: #686868; }
+.ptc #challenge-hint { font-size: .8rem; margin-top: -10px; }
+.ptc .waitlist .privacy a { text-decoration: underline; font-weight: 600; }
+.ptc .ptc-resend {
+  min-height: 44px;
+  color: var(--color-signal);
+  font: inherit;
+  font-size: .87rem;
+  font-weight: 600;
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.ptc .waitlist button:disabled { cursor: not-allowed; opacity: .65; }
+.ptc .waitlist .ptc-check input { flex-shrink: 0; }
+.ptc .waitlist .privacy { overflow-wrap: anywhere; }
+.ptc #resend-note { text-align: center; margin-top: -12px; font-size: .8rem; }
+.ptc .waitlist .form-result { margin-top: 15px; }
+.ptc .waitlist [aria-invalid=true] { outline: 2px solid #922a24; outline-offset: 2px; }
+.ptc #terms .privacy { margin: 10px 0 0 23px; font-size: .8rem; }
 .ptc .form-result {
   padding: 14px 15px;
   background: var(--color-signal-wash);
