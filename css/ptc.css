@@ -146,15 +146,23 @@
 .ptc .ptc-hero .ptc-description { max-width: 470px; font-size: .98rem; margin-bottom: 30px; }
 .ptc .hero-actions { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
 .ptc .hero-note { font-size: .78rem; color: #686868; margin-top: 15px; }
-.ptc .hero-preview { position: relative; min-width: 0; padding: 9px 9px 0 0; }
+.ptc .hero-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+  min-width: 0;
+  padding: 9px 9px 0 0;
+}
 .ptc .preview-back {
   position: absolute;
-  inset: 18px 0 -9px 9px;
+  grid-area: 1 / 1 / 2 / 2;
+  inset: 9px -9px -9px 9px;
   border: 1px solid #c8d4d1;
   background: var(--color-signal-wash);
   z-index: -1;
 }
 .ptc .ptc-preview {
+  grid-area: 1 / 1;
   background: white;
   border: 1px solid #98a6a2;
   box-shadow: 0 17px 38px rgba(26, 58, 55, .075);
@@ -255,7 +263,7 @@
   font-size: .71rem;
   line-height: 1.5;
   text-align: left;
-  padding: 18px 0 0;
+  margin-top: 24px;
   color: #666;
 }
 .ptc .ptc-problem {
