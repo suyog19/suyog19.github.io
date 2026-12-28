@@ -14,6 +14,7 @@ const excludedRoutes = new Set([
   'my-learning/balance/index.html',
   'my-learning/change/index.html',
   'my-learning/payment/index.html',
+  'ptc/index.html',
   'training/applied-python-ai-ml/index.html',
   'training/policies/privacy/index.html',
   'training/python-foundations-ai-data/index.html',
@@ -38,11 +39,22 @@ function expectedSupportHref(file) {
   return expectedRootHref(file, 'support');
 }
 
+test('the unlisted Companion demo stays outside public navigation and discovery', () => {
+  const route = 'ptc/index.html';
+  const source = file => fs.readFileSync(path.join(repositoryRoot, file), 'utf8');
+  assert.ok(excludedRoutes.has(route));
+  assert.match(source(route), /<meta name="robots" content="noindex, nofollow">/);
+  assert.doesNotMatch(source('sitemap.xml'), /\/ptc\//);
+  for (const file of htmlFiles()) {
+    if (file !== route) assert.doesNotMatch(source(file), /href=["'][^"']*\bptc\//i, file);
+  }
+});
+
 test('every public page exposes the approved professional-platform navigation', () => {
   const files = htmlFiles();
   const publicPages = files.filter((file) => !excludedRoutes.has(file));
 
-  assert.equal(files.length, 84, 'update the public-route classification when routes change');
+  assert.equal(files.length, 85, 'update the public-route classification when routes change');
   assert.equal(publicPages.length, 73);
   assert.ok(publicPages.includes('training/events/ai-engineering-roles-2026/index.html'), 'the canonical event retains the public shell');
   assert.ok(publicPages.includes('newsletter/index.html'), 'the newsletter entry point must remain in the public route set');
