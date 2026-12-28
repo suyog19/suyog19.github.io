@@ -25,8 +25,13 @@ test('Gate 1 brand links expose the platform and founder name accessibly', () =>
     const html = fs.readFileSync(file, 'utf8');
     if (/aria-label="Primary navigation"/.test(html)) {
       assert.match(html, /class="brand-lockup"[^>]*aria-label="Software Signal by Suyog Joshi — Home"/, file);
-      assert.match(html, /<img class="brand-logo"[^>]*alt=""/, file);
+      assert.match(html, /class="brand-mark" aria-hidden="true">SS<\/span>/, file);
+      assert.match(html, /class="brand-primary">Software Signal<\/span>/, file);
+      assert.match(html, /class="brand-founder">by Suyog Joshi<\/span>/, file);
     } else {
+      if (file !== 'admin/index.html') {
+        assert.match(html, /class="brand-lockup" aria-label="suyogjoshi\.com — Home"/, file);
+      }
       assert.match(html, /class="brand-text">suyogjoshi\.com<\/span>/, file);
     }
   }
