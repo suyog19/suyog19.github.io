@@ -46,14 +46,26 @@ for (const width of [390, 1440]) {
   });
 }
 
-test('a nested missing URL keeps the 404 footer Support destination at the site root', async ({ page }) => {
-  // The static test server lacks custom 404 handling. Serve the real error
-  // document at the missing URL so the browser resolves relative links there.
-  await page.route('**/writing/missing/', route => route.fulfill({
-    status: 404, path: '404.html', contentType: 'text/html',
-  }));
-  const response = await page.goto('/writing/missing/');
-  expect(response.status()).toBe(404);
+test('404 navigation resolves from the site root at any depth', async ({ page, baseURL }) => {
+  // Serve the error document at the requested URL, as the host does.
+  const destinations = [
+    '/', '/', '/consulting/', '/training/', '/website-services/', '/writing/', '/about/', '/newsletter/',
+    '/framework/', '/research/', '/consulting/', '/training/', '/website-services/', '/writing/',
+    '/systems/', '/newsletter/', '/contact/', '/support/', '/privacy/',
+    'https://www.linkedin.com/in/suyog-joshi',
+    'https://medium.com/@suyog19',
+    'https://github.com/suyog19',
+  ].map(href => new URL(href, baseURL).href);
+  for (const path of ['/writing/missing/', '/writing/deep/missing.html']) {
+    await page.route('**' + path, route => route.fulfill({
+      status: 404, path: '404.html', contentType: 'text/html',
+    }));
+    const response = await page.goto(path);
+    expect(response.status()).toBe(404);
+    const links = page.locator('header a, footer a');
+    const urls = await links.evaluateAll(anchors => anchors.map(a => a.href));
+    expect(urls).toEqual(destinations);
+  }
   await page.locator('footer').getByRole('link', { name: 'Support', exact: true }).click();
   await expect(page).toHaveURL('/support/');
   await expect(page.locator('#support-title')).toBeVisible();

@@ -12,6 +12,8 @@ EXCLUDED_PARTS = {".git", "node_modules", "playwright-report", "test-results"}
 
 def root_prefix(page: Path) -> str:
     relative = page.relative_to(ROOT)
+    if relative.as_posix() == "404.html":
+        return "/"
     depth = len(relative.parts) - 1
     return "../" * depth
 
@@ -76,15 +78,13 @@ def header(prefix: str, current: str, *, compact_brand: bool) -> str:
   </header>'''
 
 
-def footer(prefix: str, current: str, *, is_404: bool) -> str:
-    # A custom error page can be served at any depth.
-    support_path = "/support/" if is_404 else "support/"
+def footer(prefix: str, current: str) -> str:
     links = [
         ("framework/", "Framework"), ("research/", "Research"),
         ("consulting/", "Consulting"), ("training/", "Learning"),
         ("website-services/", "Website Services"), ("writing/", "Writing"),
         ("systems/", "Systems"), ("newsletter/", "Subscribe"),
-        ("contact/", "Contact"), (support_path, "Support"), ("privacy/", "Privacy"),
+        ("contact/", "Contact"), ("support/", "Support"), ("privacy/", "Privacy"),
     ]
     nav = "\n".join(
         f'          <a href="{prefix}{path}"{current_attr(path.rstrip("/"), current)}>{label}</a>'
@@ -134,7 +134,7 @@ def main() -> None:
         if '<footer class="site-footer"' in updated:
             updated, footer_count = re.subn(
                 r'<footer class="site-footer".*?</footer>',
-                footer(prefix, current_section(page), is_404=page == ROOT / "404.html"),
+                footer(prefix, current_section(page)),
                 updated,
                 count=1,
                 flags=re.DOTALL,
