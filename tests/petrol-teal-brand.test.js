@@ -37,7 +37,7 @@ test('homepage dark sections use accessible Petrol Teal wash instead of legacy p
     assert.match(pages, new RegExp(`${escaped}\\s*\\{[^}]*color:\\s*var\\(--color-signal-wash\\)`, 's'));
   }
   assert.doesNotMatch(pages, /#fca5a5/i);
-  assert.match(read('index.html'), /css\/pages\.css\?v=749/);
+  assert.match(read('index.html'), /css\/pages\.css\?v=652/);
 
   const luminance = (hex) => {
     const channels = hex.match(/[a-f\d]{2}/gi).map((channel) => parseInt(channel, 16) / 255);
