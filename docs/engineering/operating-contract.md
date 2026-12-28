@@ -1,8 +1,6 @@
 # Repository operating contract
 
-This document adds repository-specific mechanics to the canonical policy inherited
-from `suyog19/software-engineering-process`. Canonical controls and obligations are
-not repeated here.
+This contract defines the website's development and review practices.
 
 ## Repository and branch model
 
@@ -52,12 +50,11 @@ secrets and private user data.
   `main`; it does not own product or production approval.
 
 One runtime may perform several delivery roles, but it must keep the handoffs and
-review perspectives explicit. The canonical fresh-context independent-review rule
-still applies.
+review perspectives explicit. Use a fresh context for independent review.
 
 ## Local completion checks
 
-In addition to the Effective Obligation Set, confirm as applicable that nested pages
+Confirm as applicable that nested pages
 resolve assets correctly, navigation uses `aria-current="page"`, SEO and sitemap
 requirements are met, GA4 remains present on new pages, contact and feedback
 contracts are preserved, and user-visible work is checked responsively. Record any
