@@ -65,6 +65,10 @@
 
   buildCourseDetailsStructure();
 
+  const waitlistsEnabled = state.apiBase === 'https://api-dev.suyogjoshi.com' &&
+    (location.origin === 'https://dev.suyogjoshi.com' || ['localhost', '127.0.0.1'].includes(location.hostname));
+  let waitlists;
+
   const els = {
     apiNote: document.getElementById('admin-api-note'),
     status: document.getElementById('admin-status'),
@@ -82,7 +86,7 @@
     verifyOtp: document.getElementById('admin-verify-otp'),
     changeEmail: document.getElementById('admin-change-email'),
     shell: document.getElementById('admin-shell'),
-    tabs: Array.from(document.querySelectorAll('[data-admin-view]')),
+    tabs: Array.from(document.querySelectorAll('[data-admin-view]')).filter(tab => waitlistsEnabled || tab.dataset.adminView !== 'waitlists'),
     messagesPanel: document.getElementById('admin-messages-panel'),
     feedbackPanel: document.getElementById('admin-feedback-panel'),
     overviewPanel: document.getElementById('admin-overview-panel'),
@@ -274,6 +278,7 @@
   }
 
   function clearSession(message) {
+    if (waitlists) waitlists.clear();
     writeSession('', null);
     if (window.sjAdminLearnersController) window.sjAdminLearnersController.clear();
     if (window.sjAdminCohortsController) window.sjAdminCohortsController.clear();
@@ -724,7 +729,9 @@
   function switchView(view) {
     if (view === 'overview') view = 'today';
     const valid = ['today', 'learners', 'cohorts', 'courses', 'course-setup', 'applications', 'payments', 'cohort-decisions', 'interest-requests', 'messages', 'feedback', 'configuration'];
+    if (waitlists) valid.push('waitlists');
     if (!valid.includes(view)) view = 'today';
+    if (waitlists && state.activeView === 'waitlists' && view !== 'waitlists') waitlists.clear();
     state.activeView = view;
     els.tabs.forEach((tab) => {
       const active = tab.dataset.adminView === view;
@@ -740,6 +747,7 @@
     els.coursesPanel.hidden = view !== 'courses';
     els.courseSetupPanel.hidden = view !== 'course-setup';
     els.applicationsPanel.hidden = view !== 'applications';
+    document.getElementById('admin-waitlists-panel').hidden = view !== 'waitlists';
     els.interestsPanel.hidden = view !== 'interest-requests';
     els.paymentsPanel.hidden = view !== 'payments';
     els.gate3Panel.hidden = view !== 'cohort-decisions';
@@ -748,12 +756,14 @@
       today: ['Today', 'Start with work that needs attention now.'], learners: ['Learners', 'Find a learner, understand their journey, and continue the right task.'], cohorts: ['Cohorts', 'Review cohort health, enrolment, payments, and follow-up work.'], courses: ['Courses', 'Review course information and control whether each course is publicly available.'], 'course-setup': ['Course & cohort setup', 'Manage seeded course publication and cohort schedules while this workflow is migrated.'],
       applications: ['Applications', 'Review learner applications, record decisions, and send cohort offers.'], payments: ['Payments & learner requests', 'Review payment status, learner requests, refunds, and reconciliation.'],
       'cohort-decisions': ['Cohort decisions', 'Review enrolment readiness and decide whether to confirm, postpone, or cancel a cohort.'], 'interest-requests': ['Interest requests', 'Review people who asked to be notified about upcoming courses or application openings.'],
+      waitlists: ['Product Waitlists', 'Review registrations and manage consent in the development simulation.'],
       messages: ['Contact messages', 'Read and respond to recent enquiries.'], feedback: ['Feedback', 'Review feedback submitted across articles, systems, pages, and modules.'],
       configuration: ['Configuration', 'Review and safely change durable runtime controls without deploying code.']
     };
     document.getElementById('admin-section-title').textContent = copy[view][0];
     document.getElementById('admin-section-description').textContent = copy[view][1];
-    els.globalSearch.hidden = view === 'courses' || view === 'course-setup' || view === 'configuration';
+    if (view === 'waitlists' && state.token && !els.shell.hidden) waitlists.load();
+    els.globalSearch.hidden = view === 'courses' || view === 'course-setup' || view === 'configuration' || view === 'waitlists';
     if (location.hash !== '#' + view) history.pushState(null, '', '#' + view);
     if (view === 'feedback' && !state.feedback.length && !state.feedbackSummary) {
       loadFeedback();
@@ -1409,6 +1419,7 @@
       else if (state.activeView === 'cohorts' && window.sjAdminCohortsController) window.sjAdminCohortsController.load();
       else if (state.activeView === 'payments' && window.sjAdminPaymentsController) window.sjAdminPaymentsController.load(true);
       else if (state.activeView === 'cohort-decisions' && window.sjAdminGate3Controller) window.sjAdminGate3Controller.load(true);
+      else if (state.activeView === 'waitlists') waitlists.load();
       else if (state.activeView === 'interest-requests') window.dispatchEvent(new CustomEvent('admin:authenticated'));
       else if (state.activeView === 'configuration' && window.sjAdminRuntimeConfigController) window.sjAdminRuntimeConfigController.load(true);
     });
@@ -1486,6 +1497,14 @@
     if (!els.loginPanel || !els.shell) return;
     els.apiNote.textContent = 'Service endpoint: ' + state.apiBase;
     document.getElementById('admin-environment').textContent = state.apiBase === 'https://api.suyogjoshi.com' ? 'Production' : 'Development';
+    if (waitlistsEnabled && window.sjAdminWaitlists) {
+      waitlists = window.sjAdminWaitlists.create({ request: apiRequest, clearSession, textEl, buttonEl });
+      document.getElementById('admin-waitlists-tab').hidden = false;
+      window.addEventListener('pagehide', waitlists.clear);
+      window.addEventListener('pageshow', event => {
+        if (event.persisted && state.activeView === 'waitlists') validateStoredSession();
+      });
+    }
     bindEvents();
     window.sjAdminPaymentsController = window.sjAdminPayments.create({
       environment: state.apiBase === 'https://api.suyogjoshi.com' ? 'production' : 'development',

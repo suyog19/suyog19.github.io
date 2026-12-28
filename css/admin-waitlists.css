@@ -1,0 +1,99 @@
+#admin-waitlists-panel {
+  overflow-wrap: anywhere;
+}
+
+#admin-waitlists-panel h2 {
+  margin: 1.5rem 0 .75rem;
+  font-size: 1.2rem;
+}
+
+#admin-waitlists-panel p {
+  margin: .65rem 0;
+  font-size: .9rem;
+}
+
+#admin-waitlists-panel :focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+
+#admin-waitlists-panel :focus {
+  scroll-margin-block: 6rem 2rem;
+}
+
+#admin-waitlists-panel input,
+#admin-waitlists-panel select {
+  min-width: 0;
+  width: 100%;
+}
+
+#wl-product {
+  max-width: 24rem;
+}
+
+#wl-status:empty {
+  margin: 0;
+}
+
+#wl-summary strong {
+  display: block;
+  font-size: 1.4rem;
+}
+
+#wl-interests {
+  color: var(--color-text-muted);
+}
+
+#wl-list .admin-list-item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#wl-detail {
+  min-width: 0;
+}
+
+#wl-detail .admin-detail-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+}
+
+#wl-detail dd {
+  margin-left: 0;
+}
+
+#wl-next {
+  margin-top: .75rem;
+}
+
+@media (max-width: 600px) {
+  #admin-waitlists-panel .admin-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #wl-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #admin-waitlists-panel .btn {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-page:has(#admin-waitlists-panel:not([hidden])) .admin-topbar {
+    flex-wrap: wrap;
+    gap: .5rem;
+    position: static;
+  }
+
+  .admin-page:has(#admin-waitlists-panel:not([hidden])) .admin-session-actions {
+    gap: .3rem;
+    justify-content: flex-start;
+    overflow-wrap: anywhere;
+  }
+
+  #admin-waitlists-panel #wl-product {
+    padding-inline: .35rem;
+    font-size: .9rem;
+  }
+}
