@@ -65,6 +65,7 @@ test('product summary, UTC filters, empty continuation, exact search and confirm
       return { json: { items: [{ ...row, status: 'WITHDRAWN' }], nextCursor: null } };
     }
   });
+  await expect(page.locator('#wl-product option')).toHaveCount(1);
   await expect(page.locator('#wl-summary')).toContainText('7Confirmed');
   await expect(page.locator('#wl-interests')).toContainText('Research 5');
   await page.locator('#wl-state').selectOption('CONFIRMED');
@@ -213,4 +214,86 @@ test('no session means no product access, including a direct link', async ({ pag
   await expect(page.locator('#admin-login-panel')).toBeVisible();
   await expect(page.locator('#admin-waitlists-tab')).toBeHidden();
   expect(calls).toEqual([]);
+});
+
+const ptn = root + '/PTN';
+const newsletter = { ...row, productId: 'PTN', email, additionalData: {
+  professionalRole: 'developer', interests: ['ai-se', 'security']
+} };
+
+function catalogue(call) {
+  if (call.path === root) return { json: { items: [
+    { productId: 'PTN', displayName: 'Personal Tech Newsletter' },
+    { productId: 'OTHER', displayName: 'Other' },
+    { productId: 'PTC', displayName: 'Personal Technology Companion' }
+  ] } };
+  if (call.path === ptn + '/summary') return { json: {
+    pending: 1, confirmed: 2, withdrawn: 0, pilotInterest: 0,
+    interests: { ai: 2, 'ai-se': 1, se: 0, cloud: 1, data: 0, security: 1, leadership: 0, fintech: 2 }
+  } };
+}
+
+test('newsletter selection isolates search, details, CSV and withdrawal', async ({ page }) => {
+  const path = ptn + '/registrations';
+  let withdrawn = false;
+  const { calls, errors } = await open(page, call => {
+    if (call.path === path || call.path === path + '/search') {
+      return { json: { items: withdrawn ? [] : [newsletter], nextCursor: null } };
+    }
+    if (call.path === path + '/' + id) return { json: newsletter };
+    if (call.path === ptn + '/export') return { json: { items: [newsletter], partial: false } };
+    if (call.path === path + '/' + id + '/withdraw') {
+      withdrawn = true;
+      return { status: 204 };
+    }
+    return catalogue(call);
+  });
+  const selector = page.locator('#wl-product');
+  await expect(selector.locator('option')).toHaveCount(2);
+  await expect(selector).toHaveValue('PTC');
+  await page.locator('#wl-from').fill('2026-12-20');
+  await page.locator('#wl-list button').click();
+  await expect(page.locator('#wl-detail')).toContainText(email);
+  await selector.selectOption({ label: 'Personal Tech Newsletter' });
+  await expect(page.locator('#wl-interests')).toContainText('Financial Technology 2');
+  await expect(page.locator('#wl-summary')).not.toContainText('Pilot');
+  await expect(page.locator('#wl-detail')).not.toContainText(email);
+  await expect(page.locator('#wl-from')).toHaveValue('');
+  await page.locator('#wl-email').fill(email);
+  await page.getByRole('button', { name: 'Find by email' }).click();
+  await expect(page.locator('#wl-status')).toContainText('Exact match');
+  expect(calls.at(-1)).toMatchObject({ path: path + '/search', method: 'POST', body: { email } });
+  await page.locator('#wl-list button').press('Enter');
+  const detail = page.locator('#wl-detail');
+  await expect(detail).toContainText('AI-Assisted Software Engineering, Cybersecurity & Privacy');
+  await expect(detail).toContainText('developer');
+  await expect(detail).not.toContainText(/Pilot|challenge/);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  const download = page.waitForEvent('download');
+  await page.locator('#wl-export').click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('ptn.csv');
+  const csv = await readFile(await file.path(), 'utf8');
+  expect(csv).toContain('"PTN"');
+  expect(csv).toContain('"developer","ai-se|security"');
+  expect(csv).not.toContain('pilotInterest');
+  await detail.getByRole('button').click();
+  await page.getByRole('button', { name: 'Confirm withdrawal' }).click();
+  await expect(page.locator('#wl-status')).toContainText('Registration withdrawn');
+  await expect(page.locator('#wl-list')).toContainText('No matching');
+  await selector.selectOption('PTC');
+  await expect(page.locator('#wl-email')).toHaveValue('');
+  await expect(page.locator('#wl-interests')).toContainText('Research 5');
+  await expect(page.locator('#wl-export-status')).toBeEmpty();
+  expect(errors).toEqual([]);
+});
+
+test('a mismatched newsletter response cannot expose registrations from another product', async ({ page }) => {
+  await open(page, call => call.path === ptn + '/registrations' ? { json: envelope } : catalogue(call));
+  await page.locator('#wl-product').selectOption('PTN');
+  await expect(page.locator('#wl-status')).toContainText('could not be verified');
+  await expect(page.locator('#wl-list')).toBeEmpty();
 });

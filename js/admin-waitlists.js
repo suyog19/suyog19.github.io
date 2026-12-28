@@ -2,12 +2,18 @@
   'use strict';
 
   const base = '/admin/product-waitlists';
-  const product = base + '/PTC';
-  const registrations = product + '/registrations';
   const ui = window.sjAdminUi;
-  const capabilities = {
-    monitoring: 'Monitoring', lifecycle: 'Lifecycle', discovery: 'Discovery',
-    evaluation: 'Evaluation', learning: 'Learning', research: 'Research'
+  const interests = {
+    PTC: {
+      monitoring: 'Monitoring', lifecycle: 'Lifecycle', discovery: 'Discovery',
+      evaluation: 'Evaluation', learning: 'Learning', research: 'Research'
+    },
+    PTN: {
+      ai: 'AI & Machine Learning', 'ai-se': 'AI-Assisted Software Engineering',
+      se: 'Software Engineering & Architecture', cloud: 'Cloud & Platform Engineering',
+      data: 'Data Engineering & Analytics', security: 'Cybersecurity & Privacy',
+      leadership: 'Engineering Leadership', fintech: 'Financial Technology'
+    }
   };
 
   function csvCell(value) {
@@ -16,18 +22,21 @@
     return '"' + safe.replace(/"/g, '""') + '"';
   }
 
-  function download(rows, partial) {
+  function download(rows, partial, productId) {
     const columns = ['waitlistId', 'productId', 'status', 'createdAt', 'updatedAt', 'email',
-      'professionalRole', 'interests', 'pilotInterest'];
+      'professionalRole', 'interests'];
+    if (productId === 'PTC') columns.push('pilotInterest');
     const lines = [columns.map(csvCell).join(',')];
     for (const row of rows) {
       const data = row.additionalData || {};
-      lines.push([row.waitlistId, row.productId, row.status, row.createdAt, row.updatedAt, row.email,
-        data.professionalRole, data.interests?.join('|'), data.pilotInterest].map(csvCell).join(','));
+      const values = [row.waitlistId, row.productId, row.status, row.createdAt, row.updatedAt, row.email,
+        data.professionalRole, data.interests?.join('|')];
+      if (productId === 'PTC') values.push(data.pilotInterest);
+      lines.push(values.map(csvCell).join(','));
     }
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
-    link.download = partial ? 'ptc-partial.csv' : 'ptc.csv';
+    link.download = productId.toLowerCase() + (partial ? '-partial.csv' : '.csv');
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
@@ -44,6 +53,10 @@
     const email = get('email');
     const from = get('from');
     const through = get('through');
+    const selector = get('product');
+    let productId;
+    let product;
+    let registrations;
     let pending;
     let query;
     let cursor;
@@ -68,7 +81,8 @@
       status.textContent = '';
       filters.reset();
       search.reset();
-      get('product').replaceChildren();
+      selector.replaceChildren();
+      productId = null;
       get('summary').replaceChildren();
       get('interests').textContent = '';
       resetResults();
@@ -122,14 +136,16 @@
     async function summary(call) {
       const report = await call(product + '/summary');
       const metrics = [['Pending', report.pending], ['Confirmed', report.confirmed],
-        ['Withdrawn', report.withdrawn], ['Pilot interest', report.pilotInterest]];
+        ['Withdrawn', report.withdrawn]];
+      if (productId === 'PTC') metrics.push(['Pilot interest', report.pilotInterest]);
       get('summary').replaceChildren(...metrics.map(([label, count]) => {
         const card = document.createElement('div');
         card.append(textEl('strong', '', String(count)), label);
         return card;
       }));
-      const counts = Object.entries(capabilities).map(([code, label]) => label + ' ' + report.interests[code]);
-      get('interests').textContent = 'Pilot and capability counts cover all confirmed registrations. ' + counts.join(' / ');
+      const counts = Object.entries(interests[productId]).map(([code, label]) => label + ' ' + report.interests[code]);
+      const label = productId === 'PTC' ? 'Pilot and capability' : 'Topic';
+      get('interests').textContent = label + ' counts cover all confirmed registrations. ' + counts.join(' / ');
     }
 
     // The UI includes both selected dates. The API excludes the upper UTC boundary.
@@ -150,6 +166,7 @@
       } else {
         result = await call(registrations + '?' + params);
       }
+      if (result.items.some(item => item.productId !== productId)) throw new Error();
       page = continuation ? page + 1 : 1;
       cursor = result.nextCursor;
       next.hidden = !cursor;
@@ -177,17 +194,32 @@
       return showPage(call);
     }
 
+    function selectProduct(call) {
+      productId = selector.value;
+      product = base + '/' + productId;
+      registrations = product + '/registrations';
+      filters.reset();
+      search.reset();
+      query = dates();
+      searchMode = false;
+      return refresh(call);
+    }
+
+    selector.onchange = () => run('Loading product waitlist...', selectProduct);
+
     function load() {
+      const previous = productId;
       clear();
       run('Loading product waitlists...', async call => {
         const products = await call(base);
-        const ptc = products.items.find(item => item.productId === 'PTC');
-        if (!ptc) return 'No supported product waitlists are available.';
-        get('product').add(new Option(ptc.displayName, ptc.productId));
+        for (const code of Object.keys(interests)) {
+          const item = products.items.find(item => item.productId === code);
+          if (item) selector.add(new Option(item.displayName, code));
+        }
+        if (!selector.length) return 'No supported product waitlists are available.';
+        if (previous && products.items.some(item => item.productId === previous)) selector.value = previous;
         content.hidden = false;
-        query = dates();
-        searchMode = false;
-        return refresh(call);
+        return selectProduct(call);
       });
     }
 
@@ -197,7 +229,7 @@
         list.querySelector('[aria-current]')?.removeAttribute('aria-current');
         const path = registrations + '/' + encodeURIComponent(id);
         const row = await call(path);
-        if (row.waitlistId !== id || row.productId !== 'PTC') throw new Error();
+        if (row.waitlistId !== id || row.productId !== productId) throw new Error();
         selected.setAttribute('aria-current', 'true');
         const data = row.additionalData || {};
         const fields = [
@@ -210,8 +242,10 @@
         if (active) {
           fields.unshift(['Email', row.email]);
           fields.push(['Source', row.source], ['Professional role', data.professionalRole],
-            ['Interests', data.interests?.map(code => capabilities[code]).join(', ')],
-            ['Pilot interest', ui.label(data.pilotInterest)], ['Biggest challenge', data.biggestChallenge]);
+            ['Interests', data.interests?.map(code => interests[productId][code]).join(', ')]);
+          if (productId === 'PTC') {
+            fields.push(['Pilot interest', ui.label(data.pilotInterest)], ['Biggest challenge', data.biggestChallenge]);
+          }
         }
         const grid = document.createElement('dl');
         grid.className = 'admin-detail-grid';
@@ -294,14 +328,14 @@
         let continuation;
         do {
           const result = await call(product + '/export?' + params);
-          if (result.items.some(item => item.productId !== 'PTC' || item.status !== 'CONFIRMED')) throw new Error();
+          if (result.items.some(item => item.productId !== productId || item.status !== 'CONFIRMED')) throw new Error();
           const remaining = 100 - rows.length;
           rows.push(...result.items.slice(0, remaining));
           continuation = result.nextCursor;
           partial = result.partial || Boolean(continuation) || result.items.length > remaining;
           if (continuation) params.set('cursor', continuation);
         } while (continuation && rows.length < 100);
-        if (rows.length) download(rows, partial);
+        if (rows.length) download(rows, partial, productId);
         feedback.textContent = (partial ? 'Partial export. ' : '') + rows.length + ' confirmed rows.';
         return feedback.textContent;
       });
