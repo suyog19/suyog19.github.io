@@ -51,7 +51,8 @@ target changes to its authorization sources.
    objective artifact and prints the bundle digest, test evidence ID and
    required predicates in the step summary. Download and examine the
    classification, commands, categories, verdicts, timings and log digests.
-   Missing decisions deliberately fail the readiness job.
+   Readiness deliberately stops before reading decisions. This leaves
+   one opportunity to submit the reviewed bundle for verification.
 
 ## Record review and acceptance
 
@@ -105,7 +106,7 @@ only the owner can explicitly approve the reviewed bundle on the PR:
 
 ## Verify and recover
 
-Use **Re-run failed jobs** to repeat readiness with the original validation
+After review, use **Re-run failed jobs** once to check readiness with the original validation
 job outputs. The separate verifier checks the request again, recomputes
 obligations, hashes every log, matches the protected run, job and original
 attempt, authenticates decisions via the GitHub API and calls the shared

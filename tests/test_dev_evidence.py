@@ -126,9 +126,11 @@ class EvidenceTests(unittest.TestCase):
         item = {"id": 44, "expired": False, "name": "validation-10-2",
                 "workflow_run": {"id": 10, "head_branch": "dev", "repository_id": 11,
                                  "head_repository_id": 11, "head_sha": self.base}}
-        with patch.dict(assure.ENV, VALIDATION_ARTIFACT="44", GITHUB_REPOSITORY_ID="11"), \
+        with patch.dict(assure.ENV, VALIDATION_ARTIFACT="44", GITHUB_REPOSITORY_ID="11", GITHUB_RUN_ATTEMPT="3"), \
                 patch.object(assure, "api", return_value=item):
             self.assertEqual(assure.verify_transport("2"), item)
+            with patch.dict(assure.ENV, GITHUB_RUN_ATTEMPT="4"), self.assertRaises(ValueError):
+                assure.verify_transport("2")
             with self.assertRaises(ValueError):
                 assure.verify_transport("3")
             for value, change in [(item, {"expired": True}), (item, {"id": 45}),
@@ -164,11 +166,19 @@ class EvidenceTests(unittest.TestCase):
                         self.assertNotIn("sentinel", output)
                         self.assertNotIn(str(control), output)
                     probe = "from pathlib import Path; import sys; Path(sys.argv[1]).write_text('bad')"
-                    for path in [control, source.parent / "python"]:
+                    scratch = source.parent / "scratch" / "probe"
+                    subprocess.run(["python", "-c", probe, str(scratch)], cwd=source, check=True)
+                    self.assertEqual(scratch.read_text(), "bad")
+                    tracked = source / "tests/test_dev_evidence.py"
+                    original = tracked.read_bytes()
+                    for path in [control, source.parent / "python", source / ".git/HEAD",
+                                 tracked, source / "new-file"]:
                         with self.assertRaises(subprocess.CalledProcessError):
                             subprocess.run(["python", "-c", probe, str(path)], cwd=source,
                                            check=True, capture_output=True)
                     self.assertEqual(control.read_text(), "trusted")
+                    self.assertEqual(tracked.read_bytes(), original)
+                    self.assertEqual(assure.git("-C", str(source), "rev-parse", "HEAD"), head)
 
 
 if __name__ == "__main__":

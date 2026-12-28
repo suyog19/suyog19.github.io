@@ -86,6 +86,12 @@ jobs:
       VALIDATION_DIGEST: ${{ needs.validation.outputs.bundle }}
       VALIDATION_ARTIFACT: ${{ needs.validation.outputs.artifact }}
     steps:
+      - name: Pause for exact-bundle review before the single decision attempt
+        if: github.run_attempt == env.VALIDATION_ATTEMPT
+        run: |
+          echo 'Review the validation summary and logs. Submit the required PR verdicts.'
+          echo 'After the last decision, re-run failed jobs once. See docs/engineering/dev-evidence.md.'
+          exit 1
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

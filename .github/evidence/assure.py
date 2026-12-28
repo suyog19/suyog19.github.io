@@ -73,6 +73,8 @@ def bundle_id(directory):
 def verify_transport(attempt):
     artifact = ENV["VALIDATION_ARTIFACT"]
     require(artifact.isdecimal() and attempt.isdecimal(), "Missing validation job outputs")
+    require(int(ENV["GITHUB_RUN_ATTEMPT"]) == int(attempt) + 1,
+            "Only one decision attempt is allowed. Request new validation after a failed join")
     item = api("actions/artifacts/" + artifact)
     run = item["workflow_run"]
     require(not item["expired"] and str(item["id"]) == artifact
@@ -185,6 +187,9 @@ def validation_source(head, commands):
     environment to child commands as writable inputs.
     """
     # Files created by nobody may only be removable by the hosted VM cleanup.
+    runtimes = {"python": sys.executable, "node": shutil.which("node")}
+    for item in commands:
+        require(shlex.split(item["command"])[0] in runtimes, "Unapproved validation executable")
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="site-checks-", ignore_cleanup_errors=True) as tmp:
         stage = Path(tmp)
         stage.chmod(0o755)
@@ -193,17 +198,17 @@ def validation_source(head, commands):
                         str(ROOT), str(target)], check=True)
         subprocess.run(["git", "checkout", "--quiet", "--detach", head], cwd=target, check=True)
         require(git("-C", str(target), "rev-parse", "HEAD") == head, "Wrong test checkout")
-        # Only ever change ownership of the throwaway clone on the hosted runner.
-        subprocess.run(["sudo", "-n", "chown", "-Rh", "nobody", str(target)], check=True)
-        runtimes = {"python": sys.executable, "node": shutil.which("node")}
-        for item in commands:
-            require(shlex.split(item["command"])[0] in runtimes, "Unapproved validation executable")
+        # Keep the checkout and Git metadata immutable to the test account.
+        subprocess.run(["chmod", "-R", "go-w", str(target)], check=True)
+        scratch = stage / "scratch"
+        scratch.mkdir()
+        subprocess.run(["sudo", "-n", "chown", "nobody", str(scratch)], check=True)
         for name, executable in runtimes.items():
             require(executable and os.path.isabs(executable), "Missing " + name)
             launcher = stage / name
             launcher.write_text(
                 "#!/bin/sh\nexec /usr/bin/sudo -n -u nobody -- /usr/bin/env -i "
-                f"HOME={target} PATH=/usr/bin:/bin LANG=C.UTF-8 {shlex.quote(executable)} \"$@\"\n"
+                f"HOME={scratch} TMPDIR={scratch} PYTHONDONTWRITEBYTECODE=1 PATH=/usr/bin:/bin LANG=C.UTF-8 {shlex.quote(executable)} \"$@\"\n"
             )
             launcher.chmod(0o755)
         original = ENV["PATH"]
