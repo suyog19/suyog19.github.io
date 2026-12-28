@@ -6,6 +6,10 @@ process:
   profile: frontend
 repository:
   name: suyog19/suyog19.github.io
+  trusted_ci_workflows:
+  - .github/workflows/dev-evidence.yml
+  authorized_review_workflows:
+  - .github/workflows/dev-evidence.yml
 overrides:
   validation:
     commands:
