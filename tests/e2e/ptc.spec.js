@@ -1,8 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
-test.use({ reducedMotion: 'reduce' });
-
 test.beforeEach(async ({ page, baseURL }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   // Keep analytics initialization in the HTML without sending test traffic.
   const origin = new URL(baseURL).origin;
   await page.route('**/*', route => {
@@ -15,6 +14,7 @@ test.beforeEach(async ({ page, baseURL }) => {
 
 test('direct access only, anchored navigation and mobile reading order', async ({ page }) => {
   await page.goto('/ptc/');
+  await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex,\s*nofollow/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://suyogjoshi.com/ptc/');
   await expect(page.locator('main h1')).toHaveCount(1);
