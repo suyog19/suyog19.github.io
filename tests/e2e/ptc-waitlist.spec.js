@@ -6,13 +6,13 @@ const address = 'synthetic@example.invalid';
 const accepted = { status: 202, json: { status: 'accepted' } };
 
 // Serve the checkout at the exact approved origin. Block every other request.
-async function simulate(page, baseURL, responses = []) {
+async function simulate(page, baseURL, responses = [], origin = dev) {
   const calls = [];
   const external = [];
   await page.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());
-    if (url.origin === dev) {
+    if (url.origin === origin) {
       const file = await route.fetch({ url: baseURL + url.pathname, maxRedirects: 0 });
       await route.fulfill({ response: file });
     } else if (req.url().startsWith(api)) {
@@ -94,6 +94,23 @@ test('retries retain inputs, ignore repeated activation and require an accepted 
   expect(calls[0].postDataJSON().additionalData).toEqual({ interests: [], pilotInterest: false });
 });
 
+async function returnToForm(page) {
+  await page.locator('#return-to-form').click();
+  await expect(page).toHaveURL(dev + '/ptc/#waitlist');
+  await expect(page.locator('#proof-panel')).toBeHidden();
+  await expect(page.locator('#proof-action')).toBeDisabled();
+  await expect(page.locator('#form-result')).toBeHidden();
+  await expect(page.locator('#demo-heading')).toHaveText('Join the early-access waitlist');
+  await expect(page.locator('#interest-form')).toHaveAttribute('aria-describedby', 'demo-note');
+  await expect(page.locator('#demo-note')).toBeVisible();
+  await expect(page.locator('#email')).toBeFocused();
+  await expect(page.locator('#email')).toHaveValue('');
+  await expect(page.locator('#registration input:checked')).toHaveCount(0);
+  await expect(page.locator('#preview-submit')).toBeEnabled();
+  await expect(page.locator('#resend')).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+
 for (const purpose of ['confirm', 'withdraw']) {
   test(purpose + ' strips proof before loading resources and requires activation', async ({ page, baseURL }) => {
     const { calls, external } = await simulate(page, baseURL);
@@ -113,6 +130,9 @@ for (const purpose of ['confirm', 'withdraw']) {
     expect(calls[0].headers().referer).toBeUndefined();
     expect(calls[0].headers().cookie).toBeUndefined();
     expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, Boolean(window.dataLayer)])).toEqual([0, 0, false]);
+    await returnToForm(page);
+    expect(calls).toHaveLength(1);
+    expect(external).toEqual([]);
     await page.reload();
     await expect(page.locator('#proof-panel')).toBeHidden();
     expect(calls).toHaveLength(1);
@@ -126,9 +146,70 @@ test('malformed and mixed-purpose fragments are discarded', async ({ page, baseU
     await expect(page).toHaveURL(dev + '/ptc/');
     await expect(page.locator('#proof-note')).toContainText('incomplete');
     await expect(page.locator('#proof-action')).toBeHidden();
+    await returnToForm(page);
   }
   expect(calls).toHaveLength(0);
   expect(external).toEqual([]);
+});
+
+test('an unavailable link outside development returns only to the demo', async ({ page, baseURL }) => {
+  const { calls, external } = await simulate(page, baseURL, [], baseURL);
+  await page.goto(baseURL + '/ptc/#confirm=' + 'a'.repeat(43));
+  await expect(page).toHaveURL(baseURL + '/ptc/');
+  await expect(page.locator('#proof-note')).toContainText('unavailable here');
+  await expect(page.locator('#proof-action')).toBeHidden();
+  await page.locator('#return-to-form').press('Enter');
+  await expect(page.locator('#email')).toBeFocused();
+  await expect(page.locator('#demo-note')).toContainText('Demo only');
+  await expect(page.locator('#resend')).toBeHidden();
+  await page.locator('#email').fill(address);
+  await page.locator('#preview-submit').click();
+  await expect(page.getByRole('status')).toContainText('Demo complete');
+  expect(calls).toHaveLength(0);
+  expect(external).toEqual([]);
+});
+
+test('return after a rejected action clears previous details and requires new consent', async ({ page, baseURL }) => {
+  const { calls } = await simulate(page, baseURL, [{ status: 400, json: {} }]);
+  await page.goto(dev + '/ptc/');
+  await page.locator('#email').fill(address);
+  await page.locator('#role').selectOption({ index: 2 });
+  await page.locator('#challenge').fill('Synthetic challenge');
+  await page.locator('#pilot').check();
+  await page.locator('#consent').check();
+  await page.goto(dev + '/ptc/#confirm=' + 'a'.repeat(43));
+  await page.locator('#proof-action').click();
+  await expect(page.getByRole('status')).toContainText('Check your original link');
+  await returnToForm(page);
+  await expect(page.locator('#role')).toHaveValue('');
+  await expect(page.locator('#challenge')).toHaveValue('');
+  await page.locator('#email').fill(address);
+  await page.locator('#preview-submit').click();
+  await expect(page.locator('#consent')).toBeFocused();
+  expect(calls).toHaveLength(1);
+  await page.locator('#consent').check();
+  await page.locator('#preview-submit').click();
+  await expect(page.getByRole('status')).toContainText('simulation');
+  expect(calls.map(call => call.url())).toEqual([api + '/confirm', api]);
+});
+
+test('return interrupts an outstanding withdrawal and permits a fresh request', async ({ page, baseURL }) => {
+  const { calls } = await simulate(page, baseURL);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(dev + '/ptc/#withdraw=' + 'b'.repeat(43));
+  await page.route(api + '/withdraw', async route => {
+    calls.push(route.request());
+    // Leave the simulated response pending until the client aborts it.
+  });
+  const aborted = page.waitForEvent('requestfailed', req => req.url() === api + '/withdraw');
+  await page.locator('#proof-action').click();
+  await expect.poll(() => calls.length).toBe(1);
+  await returnToForm(page);
+  await aborted;
+  await page.locator('#email').fill(address);
+  await page.locator('#resend').click();
+  await expect(page.getByRole('status')).toContainText('simulation');
+  expect(calls.map(call => call.url())).toEqual([api + '/withdraw', api + '/resend']);
 });
 
 test('mock registration followed by a separate explicit confirmation and withdrawal', async ({ page, baseURL }) => {
@@ -163,5 +244,6 @@ test('small screens fit registration, validation and withdrawal without clipping
   await page.goto(dev + '/ptc/#withdraw=' + 'c'.repeat(43));
   await expect(page.locator('#proof-action')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await returnToForm(page);
   expect(calls).toHaveLength(0);
 });

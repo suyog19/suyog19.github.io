@@ -43,6 +43,10 @@
       setupWaitlist();
       return;
     }
+    setupDemo();
+  });
+
+  function setupDemo() {
     // No form owner, field names, submission, serialization or persistence.
     const demo = document.getElementById('interest-form');
     const email = document.getElementById('email');
@@ -81,7 +85,7 @@
     demo.addEventListener('input', clearFeedback);
     button.addEventListener('click', tryDemo);
     button.disabled = false;
-  });
+  }
 
   function setupWaitlist() {
     const get = id => document.getElementById(id);
@@ -94,8 +98,53 @@
     const decide = get('proof-action');
     const result = get('form-result');
     const buttons = [submit, resend, decide];
-    let busy = false;
+    const heading = get('demo-heading');
+    const registrationTitle = heading.textContent;
+    const fields = group.querySelectorAll('input, select, textarea');
     let pending;
+
+    get('return-to-form').addEventListener('click', () => {
+      action = null;
+      if (pending) {
+        pending.abort();
+        releaseControls();
+      }
+      resetFields();
+      get('proof-panel').hidden = true;
+      decide.hidden = decide.disabled = true;
+      get('registration').hidden = false;
+      heading.textContent = registrationTitle;
+      group.setAttribute('aria-describedby', 'demo-note');
+      get('demo-note').hidden = false;
+      history.replaceState(null, '', './#waitlist');
+      email.focus();
+    });
+
+    window.addEventListener('hashchange', () => {
+      const next = readAction();
+      if (next) {
+        action = next;
+        showAction();
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      pending?.abort();
+      action = null;
+      decide.disabled = true;
+      resetFields();
+    });
+    window.addEventListener('pageshow', event => {
+      if (event.persisted && get('registration').hidden) {
+        action = {};
+        showAction();
+      }
+    });
+
+    if (!dev) {
+      showAction();
+      setupDemo();
+      return;
+    }
 
     document.querySelector('.demo-banner').textContent = 'In development \u00b7 Synthetic tests only';
     get('access-plan').textContent = 'We plan to invite people to try Companion before launch. This development test uses synthetic data only.';
@@ -108,7 +157,6 @@
     privacy.href = '../privacy/';
     privacy.textContent = 'Privacy notice';
     get('privacy-link').append(privacy);
-    get('return-to-form').addEventListener('click', () => location.replace('./#waitlist'));
     email.setAttribute('autocapitalize', 'none');
     challenge.setAttribute('aria-describedby', 'challenge-hint');
     email.placeholder = 'synthetic@example.invalid';
@@ -136,6 +184,13 @@
       result.hidden = true;
     }
 
+    function resetFields() {
+      clear();
+      if (dev) result.textContent = '';
+      email.value = challenge.value = get('role').value = '';
+      group.querySelectorAll('input[type=checkbox]').forEach(box => { box.checked = false; });
+    }
+
     function invalid(field, message) {
       field.setAttribute('aria-invalid', 'true');
       const notice = field === email ? get('email-error') : result;
@@ -153,23 +208,28 @@
       get('proof-panel').hidden = false;
       get('proof-note').hidden = false;
       const note = get('proof-note');
-      get('demo-heading').textContent = 'Manage early access';
+      heading.textContent = 'Manage early access';
       note.textContent = action.token
         ? 'Development test only. Links expire within 24 hours. Nothing changes until you choose the action below.'
         : 'This link is incomplete or unavailable here. Open the original development link.';
       decide.hidden = !action.token;
-      decide.disabled = busy || !action.token;
+      decide.disabled = Boolean(pending) || !action.token;
       decide.textContent = action.purpose === 'confirm' ? 'Confirm registration' : 'Withdraw registration';
       note.focus();
     }
 
+    function releaseControls() {
+      pending = null;
+      for (const field of fields) field.disabled = false;
+      submit.disabled = resend.disabled = false;
+      decide.disabled = !action?.token;
+    }
+
     async function send(path, payload) {
-      if (busy) return;
-      busy = true;
+      if (pending) return;
       for (const button of buttons) button.disabled = true;
       feedback('Sending request...');
       const proof = action;
-      const fields = group.querySelectorAll('input, select, textarea');
       for (const field of fields) field.disabled = true;
       const controller = new AbortController();
       pending = controller;
@@ -181,7 +241,7 @@
           cache: 'no-store', body: JSON.stringify(payload), signal: controller.signal,
         });
         const accepted = response.status === 202 && (await response.json()).status === 'accepted';
-        if (proof !== action) return;
+        if (pending !== controller || proof !== action) return;
         if (accepted) {
           if (proof) {
             proof.token = null;
@@ -200,19 +260,15 @@
           feedback('The waitlist is unavailable. Try again later.');
         }
       } catch {
-        if (proof === action) feedback('We could not verify the response. Check your connection and try again.');
+        if (pending === controller && proof === action) feedback('We could not verify the response. Check your connection and try again.');
       } finally {
         clearTimeout(timeout);
-        pending = null;
-        busy = false;
-        for (const field of fields) field.disabled = false;
-        submit.disabled = resend.disabled = false;
-        decide.disabled = !action?.token;
+        if (pending === controller) releaseControls();
       }
     }
 
     function request(renew) {
-      if (busy || action) return;
+      if (pending || action) return;
       clear();
       const address = email.value.trim().toLowerCase();
       if (!/^synthetic(-[a-z0-9]{1,32})?@example\.invalid$/.test(address)) {
@@ -242,7 +298,7 @@
       send('', { email: address, consent: true, consentVersion: 'PTC-v1', additionalData, source: 'ptc' });
     }
 
-    group.addEventListener('input', () => { if (!busy) clear(); });
+    group.addEventListener('input', () => { if (!pending) clear(); });
     email.addEventListener('keydown', event => {
       if (event.key === 'Enter' && !event.isComposing) {
         event.preventDefault();
@@ -253,27 +309,6 @@
     resend.addEventListener('click', () => request(true));
     decide.addEventListener('click', () => {
       if (action?.token) send('/' + action.purpose, { token: action.token });
-    });
-    window.addEventListener('hashchange', () => {
-      const next = readAction();
-      if (next) {
-        action = next;
-        showAction();
-      }
-    });
-    window.addEventListener('pagehide', () => {
-      pending?.abort();
-      action = null;
-      decide.disabled = true;
-      clear();
-      email.value = challenge.value = get('role').value = '';
-      group.querySelectorAll('input[type=checkbox]').forEach(box => { box.checked = false; });
-    });
-    window.addEventListener('pageshow', event => {
-      if (event.persisted && get('registration').hidden) {
-        action = {};
-        showAction();
-      }
     });
     if (action) showAction();
   }
