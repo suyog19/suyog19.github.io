@@ -12,6 +12,8 @@ EXCLUDED_PARTS = {".git", "node_modules", "playwright-report", "test-results"}
 
 def root_prefix(page: Path) -> str:
     relative = page.relative_to(ROOT)
+    if relative.as_posix() == "404.html":
+        return "/"
     depth = len(relative.parts) - 1
     return "../" * depth
 
@@ -38,7 +40,9 @@ def current_attr(key: str, current: str) -> str:
     return ' aria-current="page"' if key == current else ""
 
 
-def header(prefix: str, current: str) -> str:
+def header(prefix: str, current: str, *, compact_brand: bool) -> str:
+    # The learning layout hides both lines of the identity on narrow screens.
+    home_label = ' aria-label="Software Signal by Suyog Joshi — Home"' if compact_brand else ""
     destinations = [
         ("software-signal", "", "Software Signal", ""),
         ("consulting", "consulting/", "Consulting", ""),
@@ -55,7 +59,7 @@ def header(prefix: str, current: str) -> str:
     )
     return f'''<header class="site-header">
     <div class="container header-inner">
-      <a href="{prefix or './'}" class="brand-lockup">
+      <a href="{prefix or './'}" class="brand-lockup"{home_label}>
         <span class="brand-mark" aria-hidden="true">SS</span>
         <span class="brand-text">
           <span class="brand-primary">Software Signal</span>
@@ -120,7 +124,7 @@ def main() -> None:
         prefix = root_prefix(page)
         updated, header_count = re.subn(
             r'<header class="site-header".*?</header>',
-            header(prefix, current_section(page)),
+            header(prefix, current_section(page), compact_brand="software-signal-learning" in source),
             source,
             count=1,
             flags=re.DOTALL,
