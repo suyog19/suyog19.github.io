@@ -37,6 +37,18 @@ class EvidenceTests(unittest.TestCase):
                "GITHUB_WORKFLOW_REF": self.repo + "/" + assure.WORKFLOW + "@refs/heads/dev"}
         self.enterContext(patch.dict(assure.ENV, env))
         self.enterContext(patch.object(assure, "api", return_value=self.pr))
+        self.pr["commits"] = 1
+        self.commits = [{"sha": self.head, "author": self.pr["user"], "committer": None}]
+        self.enterContext(patch.object(assure, "pages", return_value=self.commits))
+
+    def test_reviewer_cannot_be_a_contributor_or_use_a_partial_commit_list(self):
+        assure.check_authorship(self.request, self.pr)
+        for field in ("author", "committer"):
+            with patch.dict(self.commits[0], {field: {"id": 9}}), self.assertRaises(ValueError):
+                assure.check_authorship(self.request, self.pr)
+        for count in (0, 2, 251):
+            with patch.dict(self.pr, commits=count), self.assertRaises(ValueError):
+                assure.check_authorship(self.request, self.pr)
 
     def test_only_protected_definition(self):
         with patch.object(assure, "git", return_value=self.base):

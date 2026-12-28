@@ -33,14 +33,31 @@ def api(path):
     ))
 
 
-def comments(number):
+def pages(path):
     page = 1
     while True:
-        batch = api(f"issues/{number}/comments?per_page=100&page={page}")
+        batch = api(f"{path}?per_page=100&page={page}")
         yield from batch
         if len(batch) < 100:
             break
         page += 1
+
+
+def comments(number):
+    return pages(f"issues/{number}/comments")
+
+
+def check_authorship(req, pr):
+    # GitHub caps this endpoint at 250 commits. Do not accept a partial list.
+    require(0 < pr["commits"] <= 250, "Cannot establish the complete PR contributor list")
+    commits = list(pages(f"pulls/{req['pr']}/commits"))
+    require(len(commits) == pr["commits"] and commits[-1]["sha"] == req["head"],
+            "Incomplete or stale PR commit list")
+    for commit in commits:
+        for role in ("author", "committer"):
+            account = commit.get(role)
+            require(not account or account["id"] != req["reviewer_id"],
+                    "A contributor to this diff cannot review it")
 
 
 def write(path, data):
@@ -145,6 +162,7 @@ def request_for(attempt):
     require(type(req["reviewer_id"]) is int and req["reviewer_id"] > 0
             and req["reviewer_id"] not in excluded_ids and req["reviewer"].lower() not in excluded_logins,
             "Select a fresh reviewer distinct from the implementer and owner")
+    check_authorship(req, pr)
     req["owner_id"] = item["user"]["id"]
     req["request_id"] = item["id"]
     return req

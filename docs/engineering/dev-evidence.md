@@ -31,7 +31,10 @@ production credentials. Network access follows runner policy.
    run ID at that base. Select a qualified fresh human reviewer distinct
    from the PR author, implementers and owner. Verify the reviewer's
    numeric GitHub account ID. The owner explicitly delegates the applicable
-   specialist reviews to that person in this request.
+   specialist reviews to that person in this request. The workflow rejects
+   linked commit authors and committers and PRs beyond the 250-commit API
+   limit. The owner must check for unlinked accounts, co-authors, prior
+   involvement and competence before nominating anyone.
 2. As the repository owner, post one original comment on issue #733.
    Replace every placeholder. Use the next attempt number, normally 2.
    Use raw text with a space before the JSON, without a Markdown fence.
