@@ -23,16 +23,6 @@
 .ptc .ptc-wrap { width: min(var(--max-width), calc(100% - 64px)); margin-inline: auto; }
 .ptc .ptc-skip { position: absolute; top: -80px; background: white; padding: 10px; z-index: 100; }
 .ptc .ptc-skip:focus { top: 0; }
-.ptc .demo-banner {
-  font-size: .72rem;
-  letter-spacing: .045em;
-  text-align: center;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
-  color: #545454;
-  padding: 6px 16px;
-  line-height: 1.4;
-}
 .ptc .ptc-header { border-bottom: 1px solid var(--color-border); }
 .ptc .ptc-header-inner {
   display: flex;
@@ -491,7 +481,6 @@
   accent-color: var(--color-signal);
   margin: 3px 0 0;
 }
-.ptc .waitlist .pilot { padding-block: 9px; border-block: 1px solid var(--color-border); }
 .ptc .waitlist .ptc-btn { width: 100%; font-size: .87rem; min-height: 48px; }
 .ptc .privacy { font-size: .71rem; line-height: 1.55; margin: 0; color: #686868; }
 .ptc #challenge-hint { font-size: .8rem; margin-top: -10px; }
@@ -597,8 +586,7 @@
 
 @media (max-width: 520px) {
   .ptc .ptc-wrap { width: calc(100% - 38px); }
-  .ptc .demo-banner { font-size: .65rem; }
-  .ptc .ptc-brand-mark { width: 37px; height: 37px; font-size: 1.07rem; }
+    .ptc .ptc-brand-mark { width: 37px; height: 37px; font-size: 1.07rem; }
   .ptc .brand-name { font-size: 1.13rem; }
   .ptc .brand-sub { font-size: .59rem; }
   .ptc .ptc-header-inner { min-height: 67px; }

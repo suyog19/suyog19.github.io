@@ -18,7 +18,7 @@ test('direct access only, anchored navigation and mobile reading order', async (
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex,\s*nofollow/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://suyogjoshi.com/ptc/');
   await expect(page.locator('main h1')).toHaveCount(1);
-  await expect(page.getByRole('form')).toHaveAccessibleName(/early-access/);
+  await expect(page.locator('#interest-form')).toHaveAccessibleName('Early access');
   const menu = page.locator('#nav-toggle');
   for (const width of [1440, 1280, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 850 });
@@ -49,48 +49,12 @@ test('direct access only, anchored navigation and mobile reading order', async (
   await expect(page.locator('#waitlist')).toBeInViewport();
 });
 
-test('only email is required and demo values never leave the controls', async ({ page }) => {
+test('closed waitlist collects no details outside Dev', async ({ page }) => {
   await page.goto('/ptc/');
-  const email = page.locator('#email');
-  const button = page.locator('#preview-submit');
-  const result = page.getByRole('status');
-  await expect(button).toBeEnabled();
+  await expect(page.locator('#waitlist-note')).toContainText('currently closed');
+  await expect(page.locator('#registration')).toBeHidden();
   await expect(page.locator('form, #interest-form [name]')).toHaveCount(0);
-
-  const requests = [];
-  page.on('request', request => requests.push(request.url()));
-  const snapshot = () => page.evaluate(() => ({
-    local: { ...localStorage },
-    session: { ...sessionStorage },
-    cookies: document.cookie,
-    analytics: (window.dataLayer || []).map(entry => Array.from(entry).slice(0, 2)),
-    url: location.href,
-  }));
-  const before = await snapshot();
-
-  await button.click();
-  await expect(email).toBeFocused();
-  await expect(email).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.locator('#email-error')).toBeVisible();
-  await email.fill('not-an-address');
-  await email.press('Enter');
-  await expect(result).toBeHidden();
-  await expect(page.locator('#email-error')).toContainText('valid email');
-  await email.fill('demo@example.invalid');
-  await email.press('Enter');
-  await expect(result).toBeFocused();
-  await expect(result).toContainText(/no registration/i);
-  await expect(result).toContainText(/no information.*saved.*transmitted/i);
-
-  await page.locator('#role').selectOption({ index: 2 });
-  await page.locator('#challenge').fill('Synthetic text for the offline demonstration.');
-  for (const box of await page.getByRole('checkbox').all()) await box.check();
-  await expect(result).toBeHidden();
-  await expect(page.locator('input:checked')).toHaveCount(7);
-  await button.click();
-  await expect(result).toBeFocused();
-  expect(await snapshot()).toEqual(before);
-  expect(requests).toEqual([]);
+  await expect(page.getByText(/demo only/i)).toHaveCount(0);
 });
 
 test('no-JS fallback has usable links and no submission route', async ({ browser, baseURL }) => {
@@ -101,16 +65,10 @@ test('no-JS fallback has usable links and no submission route', async ({ browser
     await page.goto('/ptc/');
     await expect(page.locator('#nav')).toBeVisible();
     await page.locator('#nav a[href="#waitlist"]').click();
-    await expect(page.locator('noscript p')).toBeVisible();
+    await expect(page.locator('#waitlist-note')).toBeVisible();
     await expect(page.locator('#preview-submit')).toBeDisabled();
     await expect(page.locator('form')).toHaveCount(0);
-    const requests = [];
-    page.on('request', request => requests.push(request.url()));
-    await page.locator('#email').fill('demo@example.invalid');
-    await page.locator('#email').press('Enter');
-    await page.locator('#pilot').press('Space');
-    await expect(page.locator('#pilot')).toBeChecked();
-    expect(requests).toEqual([]);
+    await expect(page.locator('#registration')).toBeHidden();
     await expect(page).toHaveURL(/\/ptc\/#waitlist$/);
   } finally {
     await page.close();
