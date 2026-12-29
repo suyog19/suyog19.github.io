@@ -263,7 +263,7 @@
             (cell, user) => action(cell, 'Inspect', () => inspect(user.userId)));
         } catch (error) { failure(error, page); }
       });
-      directory.append(el('p', 'Search covers the users returned by the platform. Its current directory returns up to 100. Inspect by ID also shows earlier decisions and permits revocation for users absent from the directory.', 'ptc-note'));
+      directory.append(el('p', 'Search follows all pages returned by the platform. Inspect by ID also shows earlier decisions and permits revocation for users absent from the directory.', 'ptc-note'));
       const exact = fields(directory, { user_id: '' });
       action(directory, 'Inspect by ID', () => inspect(exact().user_id));
       const current = new Map();

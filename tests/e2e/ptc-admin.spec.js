@@ -9,7 +9,7 @@ const storageKey = admin.match(/const TOKEN_KEY = '([^']+)'/)[1];
 const devApi = admin.match(/return '(https:\/\/api-dev\.[^']+)'/)[1];
 const prefix = '/admin/ptc/';
 
-async function open(page, baseURL, response = null) {
+async function open(page, baseURL, response = null, directory = null) {
   expect(new URL(baseURL).hostname).toBe('127.0.0.1');
   const calls = [];
   await page.addInitScript(key => sessionStorage.setItem(key, 'fixture-admin'), storageKey);
@@ -22,6 +22,7 @@ async function open(page, baseURL, response = null) {
     expect(req.headers().authorization).toBe('Bearer fixture-admin');
     expect(url.search).not.toContain('fixture-admin');
     if (path === '/me') return route.fulfill({ json: { user: { roles: ['ADMIN'] } } });
+    if (path === '/admin/users' && directory) return route.fulfill({ json: directory(url.searchParams) });
     if (path === '/admin/users') return route.fulfill({ json: { items: [
       { userId: 'fixture-customer', emailId: 'controlled@example.invalid', status: 'ACTIVE', roles: ['USER'] }
     ] } });
@@ -85,4 +86,24 @@ test('Restoring the Admin workspace after local logout clears the product view',
   await expect(page.locator('#admin-login-panel')).toBeVisible();
   await expect(page.locator('#ptc-content')).toBeEmpty();
   expect(calls).toEqual([prefix + 'access']);
+});
+
+test('An administrator finds a subject after the first directory page', async ({ page, baseURL }) => {
+  const calls = [];
+  const cursor = 'opaque+=/next';
+  await open(page, baseURL, null, params => {
+    calls.push(params.get('cursor'));
+    return calls.length === 1 ? { items: [], nextCursor: cursor } : {
+      items: [{ userId: 'later-subject', emailId: 'later@example.invalid', status: 'ACTIVE', roles: ['USER'] }],
+      nextCursor: null,
+    };
+  });
+  const form = page.locator('#ptc-content form').first();
+  await form.locator('input').first().fill('later@');
+  await form.getByText('Search users').click();
+  const results = page.locator('#ptc-content .ptc-results');
+  await expect(results).toContainText('later-subject');
+  await results.locator('button').first().click();
+  await expect(page.locator('#ptc-content h3').last()).toContainText('later-subject');
+  expect(calls).toEqual([null, cursor]);
 });
