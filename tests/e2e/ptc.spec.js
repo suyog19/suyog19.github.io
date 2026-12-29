@@ -12,6 +12,16 @@ test.beforeEach(async ({ page, baseURL }) => {
   });
 });
 
+for (const route of ['/ptc/', '/ptn/']) {
+  test(`${route} header brand links to the homepage`, async ({ page }) => {
+    await page.goto(route);
+    const brand = page.locator('header .ptc-brand');
+    await expect(brand).toHaveAccessibleName('Software Signal by Suyog Joshi — home');
+    await brand.click();
+    await expect(page).toHaveURL('/');
+  });
+}
+
 test('public access, anchored navigation and mobile reading order', async ({ page }) => {
   await page.goto('/ptc/');
   await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
@@ -32,7 +42,8 @@ test('public access, anchored navigation and mobile reading order', async ({ pag
         captionClear: caption.getBoundingClientRect().top > backing.bottom,
         overflow: document.documentElement.scrollWidth > innerWidth,
         stacked: preview.top >= heading.bottom,
-        links: [...document.links].every(link => link.pathname === '/privacy/' || (link.hash && document.getElementById(link.hash.slice(1)))),
+        links: [...document.querySelectorAll('a[href]:not(.ptc-brand)')]
+          .every(link => link.pathname === '/privacy/' || (link.hash && document.getElementById(link.hash.slice(1)))),
       };
     });
     expect(layout).toEqual({ captionClear: true, overflow: false, stacked: width <= 850, links: true });
