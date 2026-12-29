@@ -52,7 +52,21 @@
     } catch (error) {
       if (attempt !== cycle) return;
       if (session !== auth.token()) return close();
-      if ([401, 403].includes(error.status)) return recheck();
+      if ([401, 403].includes(error.status)) {
+        // An intermediary can reject a single request. Preserve the operation
+        // only if this same session still passes the server's customer check.
+        root.hidden = true;
+        try {
+          const decision = await auth.request('/ptc/session', { method: 'GET', redirect: 'error' });
+          if (attempt !== cycle) return;
+          if (session !== auth.token()) return close();
+          if (decision.access !== 'customer') return recheck();
+          root.hidden = false;
+        } catch (_) {
+          if (attempt === cycle) recheck();
+          return;
+        }
+      }
       fail(error);
     }
   }
@@ -61,13 +75,16 @@
     const item = catalogue?.choices[choice.value];
     byId('scope').textContent = item ? [
       item.description, item.coverage, item.limitations, item.reference
-    ].filter(Boolean).map(text => /[.!?]$/.test(text) ? text : text + '.').join(' ') : 'No supported version is available. Keep your wording here and reload the catalogue.';
+    ].filter(Boolean).map(text => /[.!?]$/.test(text) ? text : text + '.').join(' ') :
+      'No supported version is available. Keep your wording here and reload the catalogue.';
     save.disabled = !item;
     byId('reload').hidden = Boolean(item);
   }
 
   function loadChoices() {
     save.disabled = true;
+    const retrying = document.activeElement === byId('reload');
+    if (retrying) choice.focus();
     byId('reload').hidden = true;
     choice.replaceChildren();
     byId('scope').textContent = 'Loading supported versions...';
@@ -78,10 +95,12 @@
       choice.replaceChildren(...data.choices.map((item, index) =>
         new Option(item.name + ' ' + item.version + ' / ' + item.implementation, index)));
       explain();
+      if (retrying && document.activeElement === choice && !choice.options.length) byId('reload').focus();
     }, () => {
       if (current !== navigation) return;
       byId('scope').textContent = 'Catalogue unavailable. Your wording is still here.';
       byId('reload').hidden = false;
+      if (retrying && document.activeElement === choice) byId('reload').focus();
     });
   }
 
@@ -113,6 +132,12 @@
     });
   }
 
+  function focusHeading(panel) {
+    const heading = panel.querySelector('h2');
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+
   function show(row) {
     const record = byId('record');
     record.replaceChildren(node('strong', 'Request saved'), node('p', row.expression));
@@ -127,8 +152,7 @@
     if (row.context) metadata.push(['Context', row.context]);
     for (const [name, value] of metadata) fields.append(node('dt', name), node('dd', value));
     record.append(fields);
-    update.textContent = 'Request saved';
-    byId('detail').querySelector('h2').focus();
+    focusHeading(byId('detail'));
   }
 
   function navigate(saved) {
@@ -144,7 +168,7 @@
     if (!detail) {
       if (!pending && !form.elements.expression.disabled) loadChoices();
       refresh();
-      if (location.hash) form.querySelector('h2').focus();
+      if (location.hash) focusHeading(form);
       return;
     }
     if (saved) return show(saved);
@@ -154,7 +178,7 @@
     }, error => {
       if (current !== navigation) return;
       update.textContent = error.status === 404 ? 'Investigation not found.' : 'Could not open this investigation. Refresh to retry.';
-      byId('detail').querySelector('h2').focus();
+      focusHeading(byId('detail'));
     });
   }
 
@@ -186,16 +210,23 @@
       if (current === navigation) {
         window.history.pushState(null, '', '#investigation/' + row.investigation_id);
         navigate(row);
-      } else if (!byId('today').hidden) {
-        refresh();
+      } else {
+        const receipt = node('a', 'Request saved. Open investigation');
+        receipt.href = '#investigation/' + row.investigation_id;
+        update.replaceChildren(receipt);
+        if (!byId('today').hidden) refresh();
       }
     }, error => {
       for (const field of form.elements) field.disabled = false;
+      if (!byId('today').hidden && document.activeElement === document.body) save.focus();
       feedback.textContent = 'Save unconfirmed. Retry with the same wording or check your history.';
       if (error.status === 422) {
         feedback.textContent = 'Check the current technology selection. Your wording is still here.';
         pending = null;
-        loadChoices();
+        if (!byId('today').hidden) {
+          if (document.activeElement === save) choice.focus();
+          loadChoices();
+        }
       }
     }, { method: 'POST', body: JSON.stringify({ ...submission, request_key: pending.key }) });
   });

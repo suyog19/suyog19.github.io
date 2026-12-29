@@ -5,6 +5,8 @@
   padding-block: clamp(1rem, 2vw, 2rem);
 }
 
+.workspace h2, .workspace :focus { scroll-margin-block-start: 7rem; }
+.workspace #save:disabled { background: #e3e8e7; color: #4d5957; border-color: #abb6b4; cursor: default; }
 .workspace h1 { font-size: clamp(1.45rem, 3vw, 2.5rem); margin: 0; line-height: 1.2; }
 .workspace-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .65rem; }
 .workspace:has(#workspace:not([hidden])) #ptc-status { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; }
