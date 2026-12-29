@@ -21,6 +21,13 @@ must be preserved.
   Confirm an unsubscribe stops delivery, preserve the minimum suppression record
   needed to honour that choice, and process an eligible verified deletion through
   beehiiv's subscriber controls.
+- Review each product waitlist separately. Unconfirmed registrations expire
+  after seven days. Review confirmed entries 12 months after confirmation and
+  suppression records 12 months after withdrawal. Verify withdrawal before
+  using an export or restoring backup data. Preserve consent and suppression
+  evidence while minimising personal details through the approved process.
+  A request to leave one waitlist does not affect another product, training
+  or newsletter subscriptions.
 - Review application and learner-profile records when they reach the published
   365-day baseline and when a verified request is received.
 - Preserve payment, refund, tax, dispute, consent, and operational evidence for
