@@ -1,0 +1,85 @@
+/* Keep the product controls inside the existing Admin work area and its responsive shell. */
+#admin-ptc-panel {
+  --ptc-line: var(--color-border, #d8dcde);
+  --ptc-accent: var(--color-accent, #006b70);
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#admin-ptc-panel :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+#admin-ptc-panel :focus { scroll-margin-block: 6rem 2rem; }
+#admin-ptc-panel :is(nav, .ptc-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+#admin-ptc-panel nav { border-bottom: 1px solid var(--ptc-line); padding-bottom: .8rem; }
+#admin-ptc-panel nav button {
+  color: inherit;
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 600;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: .55rem .8rem;
+  border-radius: .4rem;
+  cursor: pointer;
+}
+#admin-ptc-panel nav button:hover { border-color: var(--ptc-line); }
+#admin-ptc-panel nav [aria-pressed="true"] { color: #fff; background: #005a60; }
+#admin-ptc-panel :is(h2, h3, p) { margin: 0 0 .75rem; }
+#admin-ptc-panel h2 { font-size: 1.35rem; }
+#admin-ptc-panel h3 { font-size: 1.08rem; }
+#admin-ptc-panel :is(legend,summary) { font-weight: 650; }
+#admin-ptc-panel summary { cursor: pointer; padding: .5rem 0; }
+#admin-ptc-panel :is(fieldset, .ptc-card) {
+  background: #fff;
+  border: 1px solid var(--ptc-line);
+  border-radius: .65rem;
+  min-width: 0;
+  padding: 1.05rem;
+  margin: 0 0 1rem;
+}
+#admin-ptc-panel .ptc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: end;
+  gap: .85rem;
+  margin-bottom: 1rem;
+}
+#admin-ptc-panel label {
+  display: grid;
+  gap: .3rem;
+  font-size: .875rem;
+  font-weight: 600;
+  min-width: 0;
+}
+#admin-ptc-panel :is(input:not([type="checkbox"]),select,textarea) {
+  box-sizing: border-box;
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: #fff;
+  min-width: 0;
+  width: 100%;
+  padding: .6rem;
+  border: 1px solid #899697;
+  border-radius: .3rem;
+}
+#admin-ptc-panel .ptc-toggle { display: flex; align-items: center; gap: .45rem; min-height: 2.75rem; }
+#admin-ptc-panel input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--ptc-accent); }
+#admin-ptc-panel .ptc-table { overflow-x: auto; max-width: 100%; margin-block: .6rem 1.35rem; }
+#admin-ptc-panel table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: .88rem; }
+#admin-ptc-panel :is(th,td) { max-width: 28rem; padding: .6rem; text-align: left; border-bottom: 1px solid var(--ptc-line); vertical-align: top; }
+#admin-ptc-panel th { background: #f3f6f6; }
+#admin-ptc-panel caption { text-align: left; padding-block: .5rem; font-weight: 600; }
+#admin-ptc-panel .ptc-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,12rem),1fr)); gap: .75rem; }
+#admin-ptc-panel dd { margin: .25rem 0; font-size: 1.25rem; font-weight: 650; }
+#admin-ptc-panel .ptc-note { font-size: .9rem; color: #485455; }
+#admin-ptc-panel .ptc-error { color: #942b13; }
+#admin-ptc-panel details { margin-block: .5rem; }
+#admin-ptc-panel button { white-space: normal; }
+#admin-ptc-panel .ptc-card:focus-within { border-color: var(--ptc-accent); }
+#admin-products[hidden] { display: none; }
