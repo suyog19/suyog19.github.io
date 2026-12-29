@@ -30,9 +30,12 @@ async function open(page, respond = () => null, path = '/admin/#waitlists') {
     const url = new URL(req.url());
     const path = url.pathname;
     if (['localhost', '127.0.0.1'].includes(url.hostname)) return route.continue();
+    if (url.origin === 'https://suyogjoshi.com') {
+      return route.fallback();
+    }
     if (!['https://api-dev.suyogjoshi.com', 'https://api.suyogjoshi.com'].includes(url.origin)) return route.abort();
     if (!path.startsWith(root)) return route.fulfill({ json: { items: [], user: { roles: ['ADMIN'] } } });
-    const call = { path, params: Object.fromEntries(url.searchParams), method: req.method(),
+    const call = { path, origin: url.origin, params: Object.fromEntries(url.searchParams), method: req.method(),
       body: req.postDataJSON(), authorised: req.headers().authorization === 'Bearer synthetic-session' };
     calls.push(call);
     const custom = await respond(call);
@@ -207,6 +210,9 @@ test('no session means no product access, including a direct link', async ({ pag
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (['localhost', '127.0.0.1'].includes(url.hostname)) return route.continue();
+    if (url.origin === 'https://suyogjoshi.com') {
+      return route.fallback();
+    }
     if (url.pathname.startsWith(root)) calls.push(url.pathname);
     return route.abort();
   });
@@ -296,4 +302,20 @@ test('a mismatched newsletter response cannot expose registrations from another 
   await page.locator('#wl-product').selectOption('PTN');
   await expect(page.locator('#wl-status')).toContainText('could not be verified');
   await expect(page.locator('#wl-list')).toBeEmpty();
+});
+
+test('a signed-in production admin uses the production waitlist API', async ({ page, baseURL }) => {
+  await page.route('https://suyogjoshi.com/**', async route => {
+    const url = new URL(route.request().url());
+    return route.fulfill({ response: await route.fetch({ url: baseURL + url.pathname }) });
+  });
+  const { calls } = await open(page, undefined, 'https://suyogjoshi.com/admin/#waitlists');
+  await expect(page.locator('#wl-product option')).toHaveCount(1);
+  const address = 'reader+waitlist@example.org';
+  await page.locator('#wl-email').fill(address);
+  await page.getByRole('button', { name: 'Find by email' }).click();
+  await expect.poll(() => calls.at(-1).path).toBe(registrations + '/search');
+  expect(calls.at(-1)).toMatchObject({ method: 'POST', body: { email: address }, params: {} });
+  expect(page.url()).not.toContain('reader');
+  expect(calls.every(call => call.origin === 'https://api.suyogjoshi.com' && call.authorised)).toBe(true);
 });

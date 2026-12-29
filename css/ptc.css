@@ -434,6 +434,11 @@
 }
 .ptc .founder-name { font-size: .86rem; font-weight: 700; line-height: 1.45; }
 .ptc .founder-role { font-size: .73rem; line-height: 1.4; color: #596764; }
+.ptc .signup-grid.action-view { display: block; }
+.ptc .action-view .signup-copy { display: none; }
+.ptc .action-view .waitlist { max-width: 560px; margin: 0 auto; }
+.ptc .action-view #product-overview { display: inline-flex; align-items: center; margin-top: 12px; }
+.ptc .action-view #product-overview[hidden] { display: none; }
 .ptc .waitlist {
   background: white;
   padding: 31px 33px;

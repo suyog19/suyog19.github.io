@@ -3,20 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="robots" content="noindex, nofollow">
-  <meta http-equiv="Content-Security-Policy" content="connect-src https://api-dev.suyogjoshi.com; form-action 'none'; base-uri 'none'">
-  <meta name="description" content="Preview a personalized weekly newsletter about the technology topics you choose." />
+  <meta http-equiv="Content-Security-Policy" content="connect-src https://api.suyogjoshi.com https://api-dev.suyogjoshi.com https://*.google-analytics.com https://*.analytics.google.com; form-action 'none'; base-uri 'none'">
+  <meta name="description" content="Join the Personal Tech Newsletter waitlist for early access to a personalized weekly edition covering the technology topics that matter to your work." />
   <title>Personal Tech Newsletter | Software Signal by Suyog Joshi</title>
   <link rel="canonical" href="https://suyogjoshi.com/ptn/" />
   <meta property="og:title" content="Personal Tech Newsletter | Software Signal by Suyog Joshi" />
-  <meta property="og:description" content="Preview a personalized weekly newsletter about the technology topics you choose." />
+  <meta property="og:description" content="Join the Personal Tech Newsletter waitlist for early access to a personalized weekly edition covering the technology topics that matter to your work." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://suyogjoshi.com/ptn/" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Personal Tech Newsletter | Software Signal by Suyog Joshi" />
-  <meta name="twitter:description" content="Preview a personalized weekly newsletter about the technology topics you choose." />
+  <meta name="twitter:description" content="Join the Personal Tech Newsletter waitlist for early access to a personalized weekly edition covering the technology topics that matter to your work." />
   <meta name="referrer" content="no-referrer">
-  <script src="../js/ptn.js?v=747"></script>
+  <script src="../js/product-waitlist.js" data-product="PTN"></script>
   <link rel="stylesheet" href="../css/base.css?v=650">
   <link rel="stylesheet" href="../css/components.css?v=607">
   <link rel="stylesheet" href="../css/pages.css?v=650">
@@ -29,7 +28,6 @@
 </head>
 <body class="ptc ptn">
   <a class="ptc-skip" href="#main">Skip to content</a>
-  <div class="demo-banner">In development &middot; Test form only</div>
   <header class="ptc-header">
     <div class="ptc-wrap ptc-header-inner">
       <a class="ptc-brand" href="#home" aria-label="Software Signal by Suyog Joshi — page top"><span class="ptc-brand-mark" aria-hidden="true">SS</span><span><span class="brand-name">Software Signal</span><span class="brand-sub">By Suyog Joshi</span></span></a>
@@ -38,19 +36,19 @@
         <a href="#how">How it works</a>
         <a href="#editions">Personalization</a>
         <a href="#topics">Topics</a>
-        <a class="btn ptc-btn ptc-btn-small" href="#waitlist">Join early access <span class="ptc-arrow" aria-hidden="true">→</span></a>
+        <a class="btn ptc-btn ptc-btn-small" href="#waitlist">Join the waitlist <span class="ptc-arrow" aria-hidden="true">→</span></a>
       </nav>
     </div>
   </header>
   <main id="main" tabindex="-1">
     <section id="home" class="ptc-wrap ptc-hero" tabindex="-1">
       <div>
-        <p class="eyebrow">Personal Tech Newsletter</p>
+        <p class="eyebrow">Personal Tech Newsletter &middot; Waitlist open</p>
         <h1>Your interests. <span>Your technology newsletter.</span></h1>
         <p class="ptc-lede">A personalized weekly newsletter that researches, filters and explains the technology developments you care about &mdash; so you can spend more time doing your work, and less time keeping up.</p>
         <p class="ptc-tagline">Less searching. More understanding.</p>
         <div class="hero-actions">
-          <a href="#waitlist" class="btn ptc-btn">Join the early-access waitlist <span class="ptc-arrow" aria-hidden="true">→</span></a>
+          <a href="#waitlist" class="btn ptc-btn">Join the waitlist <span class="ptc-arrow" aria-hidden="true">→</span></a>
           <a href="#editions" class="ptc-text-link">Explore sample editions</a>
         </div>
         <p class="hero-note">One weekly email. Built around your interests.</p>
@@ -229,24 +227,24 @@
           <p class="eyebrow">Early access</p>
           <h2>Help shape a newsletter worth your time.</h2>
           <p>We're building Personal Tech Newsletter for people who want to stay informed without spending hours searching.</p>
-          <p id="test-info">This preview is for testing only. No information is saved or sent.</p>
+          <p id="access-info">Join the early-access waitlist. You can leave at any time.</p>
           <div class="founder">
             <strong>Built by Suyog Joshi</strong>
             <p>Software Signal explores technology and the engineering practices that make it useful and reliable.</p>
           </div>
         </div>
-        <div class="waitlist" role="form" aria-labelledby="demo-heading" id="interest-form" aria-describedby="demo-note">
-          <h3 id="demo-heading">Express your interest</h3>
-          <p class="form-caption" id="demo-note">Demo only. Trying this form won't register you for early access.</p>
+        <div class="waitlist" role="form" aria-labelledby="waitlist-heading" id="interest-form" aria-describedby="waitlist-note">
+          <h3 id="waitlist-heading" tabindex="-1">Join the early-access waitlist</h3>
+          <p class="form-caption" id="waitlist-note">Enable JavaScript to use the waitlist.</p>
           <div class="form-grid" id="proof-panel" hidden>
             <p class="form-caption" id="proof-note" tabindex="-1"></p>
             <button class="btn ptc-btn" id="proof-action" type="button" disabled></button>
-            <button class="ptc-resend" type="button" id="return-to-form">Return to the waitlist</button>
+            <button class="ptc-resend" type="button" id="return-to-form">Request a replacement link</button>
           </div>
-          <div class="form-grid" id="registration">
+          <div class="form-grid" id="registration" hidden>
             <div class="ptc-field">
-              <label for="email">Email address</label>
-              <input type="email" id="email" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="you@example.com" required aria-describedby="demo-note email-error">
+              <label for="email">Email address <span aria-hidden="true">*</span></label>
+              <input type="email" id="email" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="you@example.com" required aria-describedby="waitlist-note email-error">
               <p id="email-error" role="alert" hidden></p>
             </div>
             <div class="ptc-field">
@@ -275,16 +273,16 @@
               </div>
             </fieldset>
             <div class="pilot">
-              <label class="ptc-check"><input id="consent" type="checkbox" autocomplete="off" required aria-describedby="consent-error"><span>I agree that Software Signal may use my email, role and selected interests to manage my Personal Tech Newsletter waitlist registration and contact me about early access. I can withdraw at any time. This does not subscribe me to a newsletter.</span></label>
-              <p id="consent-error" role="alert" hidden>Check the consent box to continue.</p>
+              <label class="ptc-check"><input id="consent" type="checkbox" autocomplete="off" required aria-required="true"><span>I agree that Software Signal may use my email, role and selected interests to manage my Personal Tech Newsletter waitlist registration and contact me about early access. I can withdraw at any time. This does not subscribe me to a newsletter.</span></label>
             </div>
-            <p class="privacy" id="privacy-info" hidden>To withdraw, choose Withdraw registration on the simulated test link. <a href="../privacy/">Privacy notice</a></p>
-            <button id="preview-submit" type="button" class="btn ptc-btn" disabled>Try the waitlist demo</button>
+            <p class="privacy" id="privacy-info" hidden>To leave, open the link in your waitlist email and choose Leave the waitlist. <a href="../privacy/#product-waitlists">Privacy notice</a></p>
+            <p class="form-caption" id="confirmation-steps"><strong>One more step after signup.</strong> Open the link in your confirmation email within 24 hours. On the page that opens, choose <strong>Confirm registration</strong> to join the waitlist.</p>
+            <button id="join-waitlist" type="button" class="btn ptc-btn" disabled aria-describedby="confirmation-steps">Join the waitlist</button>
             <button class="ptc-resend" type="button" id="resend" hidden disabled aria-describedby="resend-note">Request another link</button>
-            <p id="resend-note" class="privacy" hidden>Use just the test email above to request another confirmation or withdrawal link. Allow 24 hours between requests.</p>
-            <noscript>Enable JavaScript to use the waitlist.</noscript>
+            <p id="resend-note" class="privacy" hidden>Lost your link? Enter your registered email above. Allow 24 hours between requests. Up to three link emails in seven days, including signup.</p>
           </div>
           <div class="form-result" id="form-result" role="status" tabindex="-1" hidden></div>
+          <a class="ptc-resend" href="#home" id="product-overview" hidden>Back to product overview</a>
         </div>
       </div>
     </section>
@@ -305,7 +303,7 @@
       </div>
       <div class="ptc-footer-bottom">
         <p>© 2026 Suyog Joshi · Personal Tech Newsletter</p>
-        <p class="footer-status" id="product-status">In development &middot; Test form only</p>
+        <p class="footer-status" id="product-status">Early access registration is open</p>
       </div>
     </div>
   </footer>
