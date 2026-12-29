@@ -262,6 +262,8 @@ test('approved inbox journey submits only to Dev and keeps eligibility private',
   await page.goto(dev + '/ptc/');
   const email = page.locator('#email');
   await expect(page.locator('#waitlist-note')).toContainText('anytime');
+  await expect(page.locator('#waitlist-note')).toContainText('synthetic@example.invalid');
+  await expect(page.locator('#waitlist-note')).toContainText('Repeat signup sends no new link');
   await expect(page.locator('#resend-note')).toContainText('including signup');
   await expect(page.locator('body')).not.toContainText('Dev test window');
   const inbox = 'tester+waitlist@example.org';

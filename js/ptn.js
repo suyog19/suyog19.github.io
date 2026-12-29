@@ -94,7 +94,7 @@
       document.querySelector('.demo-banner').textContent = notice;
       get('product-status').textContent = notice;
       get('test-info').textContent = 'Use your approved Dev inbox anytime. Open the email within 24 hours and choose Confirm registration to join.';
-      get('demo-note').textContent = 'Signing up again will not send another email. To request a new link, enter your registered address below.';
+      get('demo-note').textContent = 'Repeat signup sends no new link. For supervised simulation without email, use synthetic@example.invalid.';
       email.placeholder = 'you@example.com';
       submit.textContent = registrationTitle;
       get('privacy-info').firstChild.textContent = 'To leave the waitlist, open the withdrawal link and choose Withdraw registration. ';

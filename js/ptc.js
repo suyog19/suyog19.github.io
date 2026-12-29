@@ -105,7 +105,7 @@
     group.setAttribute('role', 'form');
     heading.textContent = registrationTitle;
     get('registration').hidden = false;
-    get('waitlist-note').textContent = 'Use your approved Dev inbox anytime. Signing up again will not send a second email.';
+    get('waitlist-note').textContent = 'Use your approved Dev inbox anytime. Repeat signup sends no new link. For supervised simulation without email, use synthetic@example.invalid.';
     get('terms').hidden = false;
     consent.required = true;
     const privacy = document.createElement('a');
