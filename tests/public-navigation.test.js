@@ -14,6 +14,8 @@ const excludedRoutes = new Set([
   'my-learning/balance/index.html',
   'my-learning/change/index.html',
   'my-learning/payment/index.html',
+  'ptc/index.html',
+  'ptn/index.html',
   'training/applied-python-ai-ml/index.html',
   'training/policies/privacy/index.html',
   'training/python-foundations-ai-data/index.html',
@@ -38,11 +40,30 @@ function expectedSupportHref(file) {
   return expectedRootHref(file, 'support');
 }
 
+test('indexable product pages are linked through the homepage cards outside their own pages', () => {
+  const source = file => fs.readFileSync(path.join(repositoryRoot, file), 'utf8');
+  const home = source('index.html');
+  const discovery = home.match(/<section class="home-product-discovery"[\s\S]*?<\/section>/)?.[0] || '';
+  for (const product of ['ptc', 'ptn']) {
+    const route = product + '/index.html';
+    assert.ok(excludedRoutes.has(route));
+    assert.doesNotMatch(source(route), /<meta name="robots" content="noindex/);
+    assert.ok(source('sitemap.xml').includes('/' + product + '/'));
+    const links = new RegExp('href=["\'][^"\']*\\b' + product + '/', 'gi');
+    assert.equal(discovery.match(links)?.length, 1);
+    for (const file of htmlFiles()) {
+      if (file === route) continue;
+      const content = file === 'index.html' ? home.replace(discovery, '') : source(file);
+      assert.doesNotMatch(content, links, file);
+    }
+  }
+});
+
 test('every public page exposes the approved professional-platform navigation', () => {
   const files = htmlFiles();
   const publicPages = files.filter((file) => !excludedRoutes.has(file));
 
-  assert.equal(files.length, 84, 'update the public-route classification when routes change');
+  assert.equal(files.length, 86, 'update the public-route classification when routes change');
   assert.equal(publicPages.length, 73);
   assert.ok(publicPages.includes('training/events/ai-engineering-roles-2026/index.html'), 'the canonical event retains the public shell');
   assert.ok(publicPages.includes('newsletter/index.html'), 'the newsletter entry point must remain in the public route set');
@@ -118,10 +139,11 @@ test('the Support footer self-link exposes its current-page state', () => {
   );
 });
 
-test('private and compatibility routes stay outside the public navigation contract', () => {
+test('specialized pages stay outside the public navigation contract', () => {
   for (const file of [...excludedRoutes].filter((candidate) => candidate !== 'card/index.html')) {
     const html = fs.readFileSync(path.join(repositoryRoot, file), 'utf8');
     assert.doesNotMatch(html, /aria-label="Primary navigation"/, `${file} must retain its specialised shell`);
+    if (['ptc/index.html', 'ptn/index.html'].includes(file)) continue;
     assert.match(html, /<meta name="robots" content="[^"]*noindex/, `${file} must remain noindex`);
   }
 });
