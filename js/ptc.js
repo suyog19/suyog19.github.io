@@ -105,7 +105,7 @@
     group.setAttribute('role', 'form');
     heading.textContent = registrationTitle;
     get('registration').hidden = false;
-    get('waitlist-note').textContent = 'Use your approved test inbox for email links, or synthetic@example.invalid to simulate signup without email.';
+    get('waitlist-note').textContent = 'Use your approved Dev inbox anytime. Signing up again will not send a second email.';
     get('terms').hidden = false;
     consent.required = true;
     const privacy = document.createElement('a');
@@ -122,6 +122,7 @@
     resend.hidden = false;
     resend.setAttribute('aria-describedby', 'resend-note');
     get('resend-note').hidden = false;
+    get('resend-note').textContent = 'Use your registered email. Allow 24 hours between requests. Up to three link emails in seven days, including signup.';
     submit.disabled = resend.disabled = false;
 
     function feedback(message) {
@@ -216,11 +217,11 @@
               ? 'Dev simulation: No email was sent. Wait 24 hours between link requests.'
               : 'Dev simulation: No email was sent. Use the test link to confirm.');
           } else if (path === '/resend') {
-            feedback('Request received. Check your approved inbox for a new link. Wait 24 hours between requests.');
+            feedback('Request received. Check your approved inbox. Allow 24 hours between requests, with up to three link emails in seven days.');
           } else {
-            feedback('Only approved Dev inboxes receive email.');
+            feedback('Already signed up? Use your original link or request a new one after 24 hours.');
             const reminder = document.createElement('strong');
-            reminder.textContent = 'Confirmation required. You are not on the waitlist yet.';
+            reminder.textContent = 'Confirmation required. Check your approved inbox.';
             result.prepend(reminder, ' Open the link in your confirmation email within 24 hours, then choose Confirm registration. Check your spam folder if needed.', document.createElement('br'));
           }
         } else if (response.status === 429) {

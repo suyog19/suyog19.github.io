@@ -93,13 +93,14 @@
       const notice = 'In development \u00b7 Approved inbox testing';
       document.querySelector('.demo-banner').textContent = notice;
       get('product-status').textContent = notice;
-      get('test-info').textContent = 'Only approved test inboxes can receive waitlist emails during a Dev test window.';
-      get('demo-note').textContent = 'Use your approved test inbox for email links, or synthetic@example.invalid to simulate signup without email.';
+      get('test-info').textContent = 'Use your approved Dev inbox anytime. Open the email within 24 hours and choose Confirm registration to join.';
+      get('demo-note').textContent = 'Signing up again will not send another email. To request a new link, enter your registered address below.';
       email.placeholder = 'you@example.com';
       submit.textContent = registrationTitle;
       get('privacy-info').firstChild.textContent = 'To leave the waitlist, open the withdrawal link and choose Withdraw registration. ';
       get('privacy-info').hidden = false;
       resend.hidden = get('resend-note').hidden = false;
+      get('resend-note').textContent = 'Use your registered email. Allow 24 hours between requests. Up to three link emails in seven days, including signup.';
     }
     submit.disabled = resend.disabled = false;
 
@@ -189,9 +190,9 @@
                 ? 'Dev simulation: No email was sent. Wait 24 hours between link requests.'
                 : 'Dev simulation: No email was sent. Use the test link to confirm.');
             } else if (path === '/resend') {
-              feedback('Request received. Check your approved inbox for a new link. Wait 24 hours between requests.');
+              feedback('Request received. Check your approved inbox. Allow 24 hours between requests, with up to three link emails in seven days.');
             } else {
-              feedback('Confirmation required. Open the link in your approved inbox within 24 hours, then choose Confirm registration to join the waitlist. Check your spam folder if needed.');
+              feedback('Confirmation required. Open the link in your approved inbox within 24 hours, then choose Confirm registration to join the waitlist. Already signed up? Use the original email or request another link after 24 hours.');
             }
           }
         } else if (response.status === 429) {
