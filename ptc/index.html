@@ -3,18 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="robots" content="noindex, nofollow">
-  <meta http-equiv="Content-Security-Policy" content="form-action 'none'; base-uri 'none'">
-  <meta name="description" content="Explore Personal Technology Companion, a product in development for personalized technology monitoring, lifecycle alerts and briefings tailored to your work." />
+  <meta http-equiv="Content-Security-Policy" content="connect-src https://api.suyogjoshi.com https://api-dev.suyogjoshi.com https://*.google-analytics.com https://*.analytics.google.com; form-action 'none'; base-uri 'none'">
+  <meta name="description" content="Join the Personal Technology Companion waitlist for early access to personalized technology monitoring, lifecycle alerts and briefings tailored to your work." />
   <title>Personal Technology Companion | Software Signal by Suyog Joshi</title>
   <link rel="canonical" href="https://suyogjoshi.com/ptc/" />
   <meta property="og:title" content="Personal Technology Companion | Software Signal by Suyog Joshi" />
-  <meta property="og:description" content="Explore Personal Technology Companion, a product in development for personalized technology monitoring, lifecycle alerts and briefings tailored to your work." />
+  <meta property="og:description" content="Join the Personal Technology Companion waitlist for early access to personalized technology monitoring, lifecycle alerts and briefings tailored to your work." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://suyogjoshi.com/ptc/" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Personal Technology Companion | Software Signal by Suyog Joshi" />
-  <meta name="twitter:description" content="Explore Personal Technology Companion, a product in development for personalized technology monitoring, lifecycle alerts and briefings tailored to your work." />
+  <meta name="twitter:description" content="Join the Personal Technology Companion waitlist for early access to personalized technology monitoring, lifecycle alerts and briefings tailored to your work." />
   <meta name="referrer" content="no-referrer">
   <link rel="stylesheet" href="../css/base.css?v=650">
   <link rel="stylesheet" href="../css/components.css?v=607">
@@ -22,7 +21,7 @@
   <link rel="stylesheet" href="../css/ptc.css">
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <link rel="icon" type="image/x-icon" href="../favicon.ico">
-  <script src="../js/ptc.js"></script>
+  <script src="../js/product-waitlist.js" data-product="PTC"></script>
   <script defer src="../js/script.js"></script>
 </head>
 <body class="ptc">
@@ -35,19 +34,19 @@
         <a href="#how">How it works</a>
         <a href="#difference">Why Companion</a>
         <a href="#scope">Product vision</a>
-        <a class="btn ptc-btn ptc-btn-small" href="#waitlist">Explore early access <span class="ptc-arrow" aria-hidden="true">→</span></a>
+        <a class="btn ptc-btn ptc-btn-small" href="#waitlist">Join the waitlist <span class="ptc-arrow" aria-hidden="true">→</span></a>
       </nav>
     </div>
   </header>
   <main id="main" tabindex="-1">
-    <section id="home" class="ptc-wrap ptc-hero" aria-labelledby="hero-heading">
+    <section id="home" class="ptc-wrap ptc-hero" tabindex="-1" aria-labelledby="hero-heading">
       <div>
-        <p class="eyebrow">Personal Technology Companion · In development</p>
+        <p class="eyebrow">Personal Technology Companion · Waitlist open</p>
         <h1 id="hero-heading">Keep up with technology. <span>Without chasing it.</span></h1>
         <p class="ptc-lede">Personalized technology intelligence that keeps you informed about what matters to you, while you focus on your work.</p>
         <p class="ptc-tagline">Less noise. More relevance.</p>
         <div class="hero-actions">
-          <a class="btn ptc-btn" href="#waitlist">Explore early access <span class="ptc-arrow" aria-hidden="true">→</span></a>
+          <a class="btn ptc-btn" href="#waitlist">Join the waitlist <span class="ptc-arrow" aria-hidden="true">→</span></a>
           <a class="ptc-text-link" href="#difference">See the difference</a>
         </div>
         <p class="hero-note">Help shape the product. No payment or commitment required.</p>
@@ -236,13 +235,13 @@
           </aside>
         </div>
         <!-- Ownerless controls cannot submit on navigation or script failure. -->
-        <div class="waitlist" id="interest-form" role="region" aria-labelledby="waitlist-heading" aria-describedby="waitlist-note">
-          <h3 id="waitlist-heading" tabindex="-1">Early access</h3>
-          <p class="form-caption" id="waitlist-note">The waitlist is currently closed.</p>
+        <div class="waitlist" id="interest-form" role="form" aria-labelledby="waitlist-heading" aria-describedby="waitlist-note">
+          <h3 id="waitlist-heading" tabindex="-1">Join the early-access waitlist</h3>
+          <p class="form-caption" id="waitlist-note">Enable JavaScript to use the waitlist.</p>
           <div class="form-grid" id="proof-panel" hidden>
             <p class="form-caption" id="proof-note" tabindex="-1"></p>
             <button class="btn ptc-btn" id="proof-action" type="button" disabled></button>
-            <button class="ptc-resend" type="button" id="return-to-form">Return to the waitlist</button>
+            <button class="ptc-resend" type="button" id="return-to-form">Request a replacement link</button>
           </div>
           <div class="form-grid" id="registration" hidden>
             <div class="ptc-field">
@@ -278,17 +277,18 @@
               <label for="challenge">What is your biggest challenge in staying informed? <span class="ptc-optional">(optional)</span></label>
               <textarea id="challenge" autocomplete="off" spellcheck="false" placeholder="Tell us in your own words…"></textarea>
             </div>
-            <p class="privacy" id="challenge-hint" hidden>Up to 500 characters. For this test, leave blank or use only &ldquo;Synthetic challenge&rdquo;.</p>
+            <p class="privacy" id="challenge-hint" hidden>Up to 500 characters. Please avoid personal or confidential details.</p>
             <div id="terms" hidden>
               <label class="ptc-check"><input type="checkbox" id="consent" aria-required="true" autocomplete="off"><span>I am interested in the pilot. I agree that Software Signal may use my email and the optional details I provide to manage my Personal Technology Companion waitlist registration and contact me about early access and pilot opportunities.</span></label>
-              <p class="privacy">I can withdraw at any time. This does not subscribe me to a newsletter. <span id="privacy-link"></span></p>
+              <p class="privacy">I can withdraw at any time. This does not subscribe me to a newsletter. <a href="../privacy/#product-waitlists">Privacy notice</a></p>
             </div>
-            <p class="form-caption" id="confirmation-steps"><strong>One more step after signup.</strong> For approved inboxes, open the link in your confirmation email within 24 hours. On the page that opens, choose <strong>Confirm registration</strong> to join the waitlist.</p>
-            <button class="btn ptc-btn" id="preview-submit" type="button" aria-describedby="confirmation-steps" disabled>Join the waitlist <span class="ptc-arrow" aria-hidden="true">→</span></button>
-            <button class="ptc-resend" id="resend" type="button" hidden>Resend confirmation or withdrawal link</button>
-            <p id="resend-note" class="privacy" hidden>Lost your link? Enter your registered email above. One request every 24 hours.</p>
+            <p class="form-caption" id="confirmation-steps"><strong>One more step after signup.</strong> Open the link in your confirmation email within 24 hours. On the page that opens, choose <strong>Confirm registration</strong> to join the waitlist.</p>
+            <button class="btn ptc-btn" id="join-waitlist" type="button" aria-describedby="confirmation-steps" disabled>Join the waitlist <span class="ptc-arrow" aria-hidden="true">→</span></button>
+            <button class="ptc-resend" id="resend" type="button" hidden>Request another link</button>
+            <p id="resend-note" class="privacy" hidden>Lost your link? Enter your registered email above. Allow 24 hours between requests. Up to three link emails in seven days, including signup.</p>
           </div>
           <div class="form-result" id="form-result" role="status" tabindex="-1" hidden></div>
+          <a class="ptc-resend" href="#home" id="product-overview" hidden>Back to product overview</a>
         </div>
       </div>
     </section>
@@ -309,7 +309,7 @@
       </div>
       <div class="ptc-footer-bottom">
         <p>© 2026 Suyog Joshi · Personal Technology Companion</p>
-        <p class="footer-status" id="product-status">In development</p>
+        <p class="footer-status" id="product-status">Early access registration is open</p>
       </div>
     </div>
   </footer>

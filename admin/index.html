@@ -29,7 +29,7 @@
         <div id="wl-content" hidden>
           <div class="admin-filter-form">
             <label>Product <select id="wl-product"></select></label>
-            <p class="field-hint">Synthetic records only. No targeting or contact.</p>
+            <p class="field-hint">Only contact confirmed registrants for the selected product and their agreed purpose. Recheck consent before sending.</p>
           </div>
           <h2>Product totals</h2>
           <div id="wl-summary" class="admin-status-summary"></div>
@@ -48,8 +48,8 @@
             <button type="reset" class="btn btn-secondary">Reset</button>
           </form>
           <form class="admin-filter-form" id="wl-search" autocomplete="off">
-            <label>Exact synthetic email (ignores filters)
-              <input type="email" id="wl-email" required maxlength="254" pattern="synthetic(-[a-z0-9]{1,32})?@example[.]invalid" placeholder="synthetic@example.invalid" autocapitalize="none" spellcheck="false">
+            <label>Exact email address (ignores filters)
+              <input type="email" id="wl-email" required maxlength="254" autocomplete="off" placeholder="you@example.com" autocapitalize="none" spellcheck="false">
             </label>
             <button class="btn btn-secondary">Find by email</button>
           </form>

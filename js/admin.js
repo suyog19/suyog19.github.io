@@ -65,8 +65,9 @@
 
   buildCourseDetailsStructure();
 
-  const waitlistsEnabled = state.apiBase === 'https://api-dev.suyogjoshi.com' &&
-    (location.origin === 'https://dev.suyogjoshi.com' || ['localhost', '127.0.0.1'].includes(location.hostname));
+  const waitlistsEnabled = (state.apiBase === 'https://api-dev.suyogjoshi.com' &&
+    (location.origin === 'https://dev.suyogjoshi.com' || ['localhost', '127.0.0.1'].includes(location.hostname))) ||
+    (location.origin === 'https://suyogjoshi.com' && state.apiBase === 'https://api.suyogjoshi.com');
   let waitlists;
 
   const els = {
@@ -756,7 +757,7 @@
       today: ['Today', 'Start with work that needs attention now.'], learners: ['Learners', 'Find a learner, understand their journey, and continue the right task.'], cohorts: ['Cohorts', 'Review cohort health, enrolment, payments, and follow-up work.'], courses: ['Courses', 'Review course information and control whether each course is publicly available.'], 'course-setup': ['Course & cohort setup', 'Manage seeded course publication and cohort schedules while this workflow is migrated.'],
       applications: ['Applications', 'Review learner applications, record decisions, and send cohort offers.'], payments: ['Payments & learner requests', 'Review payment status, learner requests, refunds, and reconciliation.'],
       'cohort-decisions': ['Cohort decisions', 'Review enrolment readiness and decide whether to confirm, postpone, or cancel a cohort.'], 'interest-requests': ['Interest requests', 'Review people who asked to be notified about upcoming courses or application openings.'],
-      waitlists: ['Product Waitlists', 'Review registrations and manage consent in the development simulation.'],
+      waitlists: ['Product Waitlists', 'Review registrations and manage consent for each product.'],
       messages: ['Contact messages', 'Read and respond to recent enquiries.'], feedback: ['Feedback', 'Review feedback submitted across articles, systems, pages, and modules.'],
       configuration: ['Configuration', 'Review and safely change durable runtime controls without deploying code.']
     };

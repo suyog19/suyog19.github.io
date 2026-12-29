@@ -40,15 +40,15 @@ function expectedSupportHref(file) {
   return expectedRootHref(file, 'support');
 }
 
-test('products are discoverable only through the homepage cards outside their own pages', () => {
+test('indexable product pages are linked through the homepage cards outside their own pages', () => {
   const source = file => fs.readFileSync(path.join(repositoryRoot, file), 'utf8');
   const home = source('index.html');
   const discovery = home.match(/<section class="home-product-discovery"[\s\S]*?<\/section>/)?.[0] || '';
   for (const product of ['ptc', 'ptn']) {
     const route = product + '/index.html';
     assert.ok(excludedRoutes.has(route));
-    assert.match(source(route), /<meta name="robots" content="noindex, nofollow">/);
-    assert.ok(!source('sitemap.xml').includes('/' + product + '/'));
+    assert.doesNotMatch(source(route), /<meta name="robots" content="noindex/);
+    assert.ok(source('sitemap.xml').includes('/' + product + '/'));
     const links = new RegExp('href=["\'][^"\']*\\b' + product + '/', 'gi');
     assert.equal(discovery.match(links)?.length, 1);
     for (const file of htmlFiles()) {
@@ -139,10 +139,11 @@ test('the Support footer self-link exposes its current-page state', () => {
   );
 });
 
-test('private and compatibility routes stay outside the public navigation contract', () => {
+test('specialized pages stay outside the public navigation contract', () => {
   for (const file of [...excludedRoutes].filter((candidate) => candidate !== 'card/index.html')) {
     const html = fs.readFileSync(path.join(repositoryRoot, file), 'utf8');
     assert.doesNotMatch(html, /aria-label="Primary navigation"/, `${file} must retain its specialised shell`);
+    if (['ptc/index.html', 'ptn/index.html'].includes(file)) continue;
     assert.match(html, /<meta name="robots" content="[^"]*noindex/, `${file} must remain noindex`);
   }
 });

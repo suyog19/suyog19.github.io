@@ -12,13 +12,13 @@ test.beforeEach(async ({ page, baseURL }) => {
   });
 });
 
-test('direct access only, anchored navigation and mobile reading order', async ({ page }) => {
+test('public access, anchored navigation and mobile reading order', async ({ page }) => {
   await page.goto('/ptc/');
   await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex,\s*nofollow/);
+  await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://suyogjoshi.com/ptc/');
   await expect(page.locator('main h1')).toHaveCount(1);
-  await expect(page.locator('#interest-form')).toHaveAccessibleName('Early access');
+  await expect(page.locator('#interest-form')).toHaveAccessibleName('Join the early-access waitlist');
   const menu = page.locator('#nav-toggle');
   for (const width of [1440, 1280, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 850 });
@@ -32,7 +32,7 @@ test('direct access only, anchored navigation and mobile reading order', async (
         captionClear: caption.getBoundingClientRect().top > backing.bottom,
         overflow: document.documentElement.scrollWidth > innerWidth,
         stacked: preview.top >= heading.bottom,
-        links: [...document.links].every(link => link.hash && document.getElementById(link.hash.slice(1))),
+        links: [...document.links].every(link => link.pathname === '/privacy/' || (link.hash && document.getElementById(link.hash.slice(1)))),
       };
     });
     expect(layout).toEqual({ captionClear: true, overflow: false, stacked: width <= 850, links: true });
@@ -49,9 +49,9 @@ test('direct access only, anchored navigation and mobile reading order', async (
   await expect(page.locator('#waitlist')).toBeInViewport();
 });
 
-test('closed waitlist collects no details outside Dev', async ({ page }) => {
+test('unsupported origins cannot submit', async ({ page }) => {
   await page.goto('/ptc/');
-  await expect(page.locator('#waitlist-note')).toContainText('currently closed');
+  await expect(page.locator('#waitlist-note')).toContainText('unavailable here');
   await expect(page.locator('#registration')).toBeHidden();
   await expect(page.locator('form, #interest-form [name]')).toHaveCount(0);
   await expect(page.getByText(/demo only/i)).toHaveCount(0);
@@ -66,7 +66,7 @@ test('no-JS fallback has usable links and no submission route', async ({ browser
     await expect(page.locator('#nav')).toBeVisible();
     await page.locator('#nav a[href="#waitlist"]').click();
     await expect(page.locator('#waitlist-note')).toBeVisible();
-    await expect(page.locator('#preview-submit')).toBeDisabled();
+    await expect(page.locator('#join-waitlist')).toBeDisabled();
     await expect(page.locator('form')).toHaveCount(0);
     await expect(page.locator('#registration')).toBeHidden();
     await expect(page).toHaveURL(/\/ptc\/#waitlist$/);
