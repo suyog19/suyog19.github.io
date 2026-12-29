@@ -59,8 +59,6 @@ test('synthetic registration requires consent and sends only the frozen schema',
   await page.locator('[value="monitoring"], [value="research"]').evaluateAll(nodes => nodes.forEach(node => node.click()));
   await join.click();
   await expect(page.getByRole('status')).toContainText('No email was sent');
-  await expect(page.getByRole('status')).toContainText('Confirmation required');
-  await expect(page.getByRole('status')).toContainText('then choose Confirm registration');
   expect(calls).toHaveLength(1);
   expect(calls[0].url()).toBe(api);
   expect(calls[0].method()).toBe('POST');
@@ -256,4 +254,28 @@ test('small screens fit registration, validation and withdrawal without clipping
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await returnToForm(page);
   expect(calls).toHaveLength(0);
+});
+
+test('approved inbox journey submits only to Dev and keeps eligibility private', async ({ page, baseURL }) => {
+  const { calls, external } = await simulate(page, baseURL);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(dev + '/ptc/');
+  const email = page.locator('#email');
+  const inbox = 'tester+waitlist@example.org';
+  await email.fill(inbox.toUpperCase());
+  await page.locator('#consent').check();
+  await page.locator('#preview-submit').click();
+  const status = page.getByRole('status');
+  await expect(status).toContainText('Confirmation required');
+  await expect(status).toContainText('then choose Confirm registration');
+  await expect(status).not.toContainText(inbox);
+  expect(calls[0].postDataJSON().email).toBe(inbox);
+  expect(calls[0].url()).toBe(api);
+  await email.fill(inbox);
+  await page.locator('#resend').click();
+  await expect(status).toContainText('24 hours between requests');
+  expect(calls[1].postDataJSON()).toEqual({ email: inbox });
+  expect(calls[1].url()).toBe(api + '/resend');
+  expect(external.filter(host => !['fonts.googleapis.com', 'fonts.gstatic.com'].includes(host))).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

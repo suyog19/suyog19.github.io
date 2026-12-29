@@ -32,7 +32,7 @@ test.beforeEach(async ({ baseURL }) => {
   test.skip(!['localhost', '127.0.0.1'].includes(new URL(baseURL).hostname), 'Use local checkout fixtures only');
 });
 
-test('Dev requires a synthetic address and consent and isolates PTN preferences', async ({ page, baseURL }) => {
+test('Dev requires a valid test address and consent and isolates PTN preferences', async ({ page, baseURL }) => {
   const { calls } = await simulate(page, baseURL);
   await page.goto(dev + '/ptn/');
   const email = page.locator('#email');
@@ -145,3 +145,27 @@ for (const purpose of ['confirm', 'withdraw']) {
     expect(calls).toHaveLength(1);
   });
 }
+
+test('approved inbox journey submits only to Dev and keeps eligibility private', async ({ page, baseURL }) => {
+  const { calls, external } = await simulate(page, baseURL);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(dev + '/ptn/');
+  const email = page.locator('#email');
+  const inbox = 'tester+waitlist@example.org';
+  await email.fill(inbox.toUpperCase());
+  await page.locator('#consent').check();
+  await page.locator('#preview-submit').click();
+  const status = page.getByRole('status');
+  await expect(status).toContainText('Confirmation required');
+  await expect(status).toContainText('then choose Confirm registration');
+  await expect(status).not.toContainText(inbox);
+  expect(calls[0].postDataJSON().email).toBe(inbox);
+  expect(calls[0].url()).toBe(api);
+  await email.fill(inbox);
+  await page.locator('#resend').click();
+  await expect(status).toContainText('24 hours between requests');
+  expect(calls[1].postDataJSON()).toEqual({ email: inbox });
+  expect(calls[1].url()).toBe(api + '/resend');
+  expect(external.filter(host => !['fonts.googleapis.com', 'fonts.gstatic.com'].includes(host))).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

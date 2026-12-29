@@ -36,6 +36,7 @@
     const get = id => document.getElementById(id);
     const group = get('interest-form');
     const email = get('email');
+    const fixture = /^synthetic(-[a-z0-9]{1,32})?@example\.invalid$/;
     const consent = get('consent');
     const submit = get('preview-submit');
     const resend = get('resend');
@@ -89,13 +90,14 @@
     });
 
     if (dev) {
-      const notice = 'In development \u00b7 Synthetic tests only';
+      const notice = 'In development \u00b7 Approved inbox testing';
       document.querySelector('.demo-banner').textContent = notice;
       get('product-status').textContent = notice;
-      get('test-info').textContent = 'Dev stores synthetic registrations only. Confirmation and withdrawal links are simulated. No email is sent.';
-      get('demo-note').textContent = 'Use synthetic@example.invalid or add a hyphen and up to 32 letters or digits before @. Leave out personal information.';
-      email.placeholder = 'synthetic@example.invalid';
+      get('test-info').textContent = 'Only approved test inboxes can receive waitlist emails during a Dev test window.';
+      get('demo-note').textContent = 'Use your approved test inbox for email links, or synthetic@example.invalid to simulate signup without email.';
+      email.placeholder = 'you@example.com';
       submit.textContent = registrationTitle;
+      get('privacy-info').firstChild.textContent = 'To leave the waitlist, open the withdrawal link and choose Withdraw registration. ';
       get('privacy-info').hidden = false;
       resend.hidden = get('resend-note').hidden = false;
     }
@@ -182,7 +184,15 @@
             feedback('Request received. If your link was valid and current, the change has been applied.');
           } else {
             resetFields();
-            feedback('Request accepted for simulation. No email was sent. To confirm a new registration, use the simulated link within 24 hours. Wait 24 hours before requesting another link.');
+            if (fixture.test(payload.email)) {
+              feedback(path === '/resend'
+                ? 'Dev simulation: No email was sent. Wait 24 hours between link requests.'
+                : 'Dev simulation: No email was sent. Use the test link to confirm.');
+            } else if (path === '/resend') {
+              feedback('Request received. Check your approved inbox for a new link. Wait 24 hours between requests.');
+            } else {
+              feedback('Confirmation required. Open the link in your approved inbox within 24 hours, then choose Confirm registration to join the waitlist. Check your spam folder if needed.');
+            }
           }
         } else if (response.status === 429) {
           feedback('Too many requests. Wait a minute before trying again.');
@@ -211,8 +221,9 @@
         feedback('Demo complete. No information was saved or sent.');
         return;
       }
-      if (!/^synthetic(-[a-z0-9]{1,32})?@example\.invalid$/.test(address)) {
-        invalid(email, 'Enter a valid email for testing, such as synthetic@example.invalid.');
+      if (!address || !email.validity.valid || address.length > 254 ||
+          (address.endsWith('.invalid') && !fixture.test(address))) {
+        invalid(email, 'Enter an approved test email address or synthetic@example.invalid.');
         return;
       }
       if (renew) {

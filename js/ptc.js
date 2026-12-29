@@ -46,6 +46,7 @@
     const get = id => document.getElementById(id);
     const group = get('interest-form');
     const email = get('email');
+    const fixture = /^synthetic(-[a-z0-9]{1,32})?@example\.invalid$/;
     const challenge = get('challenge');
     const consent = get('consent');
     const submit = get('preview-submit');
@@ -104,7 +105,7 @@
     group.setAttribute('role', 'form');
     heading.textContent = registrationTitle;
     get('registration').hidden = false;
-    get('waitlist-note').textContent = 'Use synthetic@example.invalid or synthetic-name@example.invalid (up to 32 letters or digits after the hyphen). No email is sent.';
+    get('waitlist-note').textContent = 'Use your approved test inbox for email links, or synthetic@example.invalid to simulate signup without email.';
     get('terms').hidden = false;
     consent.required = true;
     const privacy = document.createElement('a');
@@ -113,7 +114,7 @@
     get('privacy-link').append(privacy);
     email.setAttribute('autocapitalize', 'none');
     challenge.setAttribute('aria-describedby', 'challenge-hint');
-    email.placeholder = 'synthetic@example.invalid';
+    email.placeholder = 'you@example.com';
     challenge.placeholder = 'Synthetic challenge';
     challenge.autocomplete = 'off';
     challenge.maxLength = 500;
@@ -210,13 +211,17 @@
             feedback(proof.purpose === 'withdraw'
               ? 'Withdrawal requested. If your link was valid and current, you have left the Companion waitlist.'
               : 'Request received. If your link was valid and current, you have joined the Companion waitlist.');
+          } else if (fixture.test(payload.email)) {
+            feedback(path === '/resend'
+              ? 'Dev simulation: No email was sent. Wait 24 hours between link requests.'
+              : 'Dev simulation: No email was sent. Use the test link to confirm.');
           } else if (path === '/resend') {
-            feedback('Link request accepted for simulation. No email was sent. Wait 24 hours between link requests.');
+            feedback('Request received. Check your approved inbox for a new link. Wait 24 hours between requests.');
           } else {
-            feedback('Dev simulation: No email was sent. Use the test link to confirm.');
+            feedback('Only approved Dev inboxes receive email.');
             const reminder = document.createElement('strong');
             reminder.textContent = 'Confirmation required. You are not on the waitlist yet.';
-            result.prepend(reminder, ' Open the link in your confirmation email within 24 hours, then choose Confirm registration. Check your spam folder if you cannot find the email.', document.createElement('br'));
+            result.prepend(reminder, ' Open the link in your confirmation email within 24 hours, then choose Confirm registration. Check your spam folder if needed.', document.createElement('br'));
           }
         } else if (response.status === 429) {
           feedback('Too many requests. Wait a minute before trying again.');
@@ -238,8 +243,9 @@
       if (pending || action) return;
       clear();
       const address = email.value.trim().toLowerCase();
-      if (!/^synthetic(-[a-z0-9]{1,32})?@example\.invalid$/.test(address)) {
-        invalid(email, 'Enter a valid email for testing, such as synthetic@example.invalid.');
+      if (!address || !email.validity.valid || address.length > 254 ||
+          (address.endsWith('.invalid') && !fixture.test(address))) {
+        invalid(email, 'Enter an approved test email address or synthetic@example.invalid.');
         return;
       }
       if (renew) {
