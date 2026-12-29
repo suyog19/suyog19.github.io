@@ -39,53 +39,8 @@
         toggleButton.click();
       }
     });
-    if (action || dev) {
-      setupWaitlist();
-      return;
-    }
-    setupDemo();
+    setupWaitlist();
   });
-
-  function setupDemo() {
-    // No form owner, field names, submission, serialization or persistence.
-    const demo = document.getElementById('interest-form');
-    const email = document.getElementById('email');
-    const error = document.getElementById('email-error');
-    const result = document.getElementById('form-result');
-    const button = document.getElementById('preview-submit');
-
-    function clearFeedback() {
-      error.hidden = true;
-      email.removeAttribute('aria-invalid');
-      result.hidden = true;
-    }
-
-    function tryDemo() {
-      clearFeedback();
-      if (!email.validity.valid) {
-        error.textContent = email.validity.valueMissing
-          ? 'Enter an email address to try the demo.'
-          : 'Enter a valid email address, such as you@example.com.';
-        error.hidden = false;
-        email.setAttribute('aria-invalid', 'true');
-        email.focus();
-        return;
-      }
-
-      result.hidden = false;
-      result.focus();
-    }
-
-    email.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !event.isComposing) {
-        event.preventDefault();
-        tryDemo();
-      }
-    });
-    demo.addEventListener('input', clearFeedback);
-    button.addEventListener('click', tryDemo);
-    button.disabled = false;
-  }
 
   function setupWaitlist() {
     const get = id => document.getElementById(id);
@@ -98,8 +53,8 @@
     const decide = get('proof-action');
     const result = get('form-result');
     const buttons = [submit, resend, decide];
-    const heading = get('demo-heading');
-    const registrationTitle = heading.textContent;
+    const heading = get('waitlist-heading');
+    const registrationTitle = dev ? 'Join the early-access waitlist' : heading.textContent;
     const fields = group.querySelectorAll('input, select, textarea');
     let pending;
 
@@ -112,12 +67,13 @@
       resetFields();
       get('proof-panel').hidden = true;
       decide.hidden = decide.disabled = true;
-      get('registration').hidden = false;
+      get('registration').hidden = !dev;
       heading.textContent = registrationTitle;
-      group.setAttribute('aria-describedby', 'demo-note');
-      get('demo-note').hidden = false;
+      group.setAttribute('aria-describedby', 'waitlist-note');
+      get('waitlist-note').hidden = false;
       history.replaceState(null, '', './#waitlist');
-      email.focus();
+      if (dev) email.focus();
+      else heading.focus();
     });
 
     window.addEventListener('hashchange', () => {
@@ -134,23 +90,21 @@
       resetFields();
     });
     window.addEventListener('pageshow', event => {
-      if (event.persisted && get('registration').hidden) {
+      if (event.persisted && !get('proof-panel').hidden) {
         action = {};
         showAction();
       }
     });
 
     if (!dev) {
-      showAction();
-      setupDemo();
+      if (action) showAction();
       return;
     }
 
-    document.querySelector('.demo-banner').textContent = 'In development \u00b7 Synthetic tests only';
-    get('access-plan').textContent = 'We plan to invite people to try Companion before launch. This development test uses synthetic data only.';
-    get('product-status').textContent = 'In development \u00b7 Synthetic tests only';
-    get('demo-note').textContent = 'Development test only. Use synthetic@example.invalid or add a hyphen and up to 32 letters or digits before @. No email is sent.';
-    get('demo-privacy').hidden = true;
+    group.setAttribute('role', 'form');
+    heading.textContent = registrationTitle;
+    get('registration').hidden = false;
+    get('waitlist-note').textContent = 'Use synthetic@example.invalid or synthetic-name@example.invalid (up to 32 letters or digits after the hyphen). No email is sent.';
     get('terms').hidden = false;
     consent.required = true;
     const privacy = document.createElement('a');
@@ -204,17 +158,23 @@
       clear();
       get('registration').hidden = true;
       group.removeAttribute('aria-describedby');
-      get('demo-note').hidden = true;
+      get('waitlist-note').hidden = true;
       get('proof-panel').hidden = false;
       get('proof-note').hidden = false;
       const note = get('proof-note');
       heading.textContent = 'Manage early access';
-      note.textContent = action.token
-        ? 'Development test only. Links expire within 24 hours. Nothing changes until you choose the action below.'
-        : 'This link is incomplete or unavailable here. Open the original development link.';
+      if (!action.token) {
+        note.textContent = 'This link is incomplete or unavailable here. Open the original link.';
+      } else if (action.purpose === 'withdraw') {
+        heading.textContent = 'Leave the Companion waitlist?';
+        note.textContent = 'Choose Withdraw to stop early access and pilot emails for Companion. Opening this page alone changes nothing.';
+      } else {
+        heading.textContent = 'Confirm your email address';
+        note.textContent = 'Choose Confirm registration to join the waitlist. This link expires after 24 hours or when the seven-day signup window ends, whichever comes first.';
+      }
       decide.hidden = !action.token;
       decide.disabled = Boolean(pending) || !action.token;
-      decide.textContent = action.purpose === 'confirm' ? 'Confirm registration' : 'Withdraw registration';
+      decide.textContent = action.purpose === 'confirm' ? 'Confirm registration' : 'Withdraw';
       note.focus();
     }
 
@@ -247,9 +207,16 @@
             proof.token = null;
             decide.hidden = true;
             get('proof-note').hidden = true;
-            feedback('Request received. If your link was valid and current, the change has been applied.');
+            feedback(proof.purpose === 'withdraw'
+              ? 'Withdrawal requested. If your link was valid and current, you have left the Companion waitlist.'
+              : 'Request received. If your link was valid and current, you have joined the Companion waitlist.');
+          } else if (path === '/resend') {
+            feedback('Link request accepted for simulation. No email was sent. Wait 24 hours between link requests.');
           } else {
-            feedback('Request accepted for simulation. No email was sent. Registration requires a separate confirmation. Choose Confirm registration on the test link within 24 hours. Wait 24 hours between link requests.');
+            feedback('Dev simulation: No email was sent. Use the test link to confirm.');
+            const reminder = document.createElement('strong');
+            reminder.textContent = 'Confirmation required. You are not on the waitlist yet.';
+            result.prepend(reminder, ' Open the link in your confirmation email within 24 hours, then choose Confirm registration. Check your spam folder if you cannot find the email.', document.createElement('br'));
           }
         } else if (response.status === 429) {
           feedback('Too many requests. Wait a minute before trying again.');
@@ -285,7 +252,7 @@
       }
       const additionalData = {
         interests: Array.from(group.querySelectorAll('.check-grid input:checked'), input => input.value),
-        pilotInterest: get('pilot').checked,
+        pilotInterest: consent.checked,
       };
       if (get('role').value) additionalData.professionalRole = get('role').value;
       if (challenge.value.trim()) {

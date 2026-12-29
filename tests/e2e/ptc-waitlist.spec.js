@@ -36,8 +36,11 @@ test('synthetic registration requires consent and sends only the frozen schema',
   const { calls, external } = await simulate(page, baseURL);
   await page.goto(dev + '/ptc/');
   const join = page.locator('#preview-submit');
+  await expect(join).toHaveAccessibleDescription(/confirmation email within 24 hours.*Confirm registration/);
   const consent = page.locator('#consent');
   await expect(consent).not.toBeChecked();
+  await expect(consent).toHaveAccessibleName(/pilot.*my email.*pilot opportunities/);
+  await expect(page.locator('#pilot')).toHaveCount(0);
   await expect(page.locator('form, #interest-form [name]')).toHaveCount(0);
   await page.locator('#email').fill('other@example.invalid');
   await join.click();
@@ -54,9 +57,10 @@ test('synthetic registration requires consent and sends only the frozen schema',
   await page.locator('#challenge').fill('Synthetic challenge');
   await page.locator('#role').selectOption({ index: 2 });
   await page.locator('[value="monitoring"], [value="research"]').evaluateAll(nodes => nodes.forEach(node => node.click()));
-  await page.locator('#pilot').check();
   await join.click();
   await expect(page.getByRole('status')).toContainText('No email was sent');
+  await expect(page.getByRole('status')).toContainText('Confirmation required');
+  await expect(page.getByRole('status')).toContainText('then choose Confirm registration');
   expect(calls).toHaveLength(1);
   expect(calls[0].url()).toBe(api);
   expect(calls[0].method()).toBe('POST');
@@ -71,6 +75,7 @@ test('synthetic registration requires consent and sends only the frozen schema',
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie, Boolean(window.dataLayer)])).toEqual([0, 0, '', false]);
   await page.locator('#resend').click();
   await expect.poll(() => calls.length).toBe(2);
+  await expect(page.getByRole('status')).toContainText('Wait 24 hours between link requests');
   expect(calls[1].url()).toBe(api + '/resend');
   expect(calls[1].postDataJSON()).toEqual({ email: address });
 });
@@ -91,7 +96,7 @@ test('retries retain inputs, ignore repeated activation and require an accepted 
     await expect(page.locator('#consent')).toBeChecked();
   }
   expect(calls).toHaveLength(7);
-  expect(calls[0].postDataJSON().additionalData).toEqual({ interests: [], pilotInterest: false });
+  expect(calls[0].postDataJSON().additionalData).toEqual({ interests: [], pilotInterest: true });
 });
 
 async function returnToForm(page) {
@@ -100,9 +105,9 @@ async function returnToForm(page) {
   await expect(page.locator('#proof-panel')).toBeHidden();
   await expect(page.locator('#proof-action')).toBeDisabled();
   await expect(page.locator('#form-result')).toBeHidden();
-  await expect(page.locator('#demo-heading')).toHaveText('Join the early-access waitlist');
-  await expect(page.locator('#interest-form')).toHaveAttribute('aria-describedby', 'demo-note');
-  await expect(page.locator('#demo-note')).toBeVisible();
+  await expect(page.locator('#waitlist-heading')).toHaveText('Join the early-access waitlist');
+  await expect(page.locator('#interest-form')).toHaveAttribute('aria-describedby', 'waitlist-note');
+  await expect(page.locator('#waitlist-note')).toBeVisible();
   await expect(page.locator('#email')).toBeFocused();
   await expect(page.locator('#email')).toHaveValue('');
   await expect(page.locator('#registration input:checked')).toHaveCount(0);
@@ -119,6 +124,15 @@ for (const purpose of ['confirm', 'withdraw']) {
     await expect(page).toHaveURL(dev + '/ptc/');
     const button = page.locator('#proof-action');
     await expect(button).toBeEnabled();
+    const note = page.locator('#proof-note');
+    if (purpose === 'withdraw') {
+      await expect(button).toHaveAccessibleName('Withdraw');
+      await expect(note).toContainText('Opening this page alone changes nothing');
+      await expect(note).not.toContainText('24 hours');
+      await expect(page.locator('#email')).toBeHidden();
+    } else {
+      await expect(note).toContainText('24 hours');
+    }
     expect(calls).toHaveLength(0);
     expect(external).toEqual([]);
     await button.click();
@@ -152,19 +166,16 @@ test('malformed and mixed-purpose fragments are discarded', async ({ page, baseU
   expect(external).toEqual([]);
 });
 
-test('an unavailable link outside development returns only to the demo', async ({ page, baseURL }) => {
+test('an unavailable link outside development returns to the closed waitlist', async ({ page, baseURL }) => {
   const { calls, external } = await simulate(page, baseURL, [], baseURL);
   await page.goto(baseURL + '/ptc/#confirm=' + 'a'.repeat(43));
   await expect(page).toHaveURL(baseURL + '/ptc/');
   await expect(page.locator('#proof-note')).toContainText('unavailable here');
   await expect(page.locator('#proof-action')).toBeHidden();
   await page.locator('#return-to-form').press('Enter');
-  await expect(page.locator('#email')).toBeFocused();
-  await expect(page.locator('#demo-note')).toContainText('Demo only');
-  await expect(page.locator('#resend')).toBeHidden();
-  await page.locator('#email').fill(address);
-  await page.locator('#preview-submit').click();
-  await expect(page.getByRole('status')).toContainText('Demo complete');
+  await expect(page.locator('#waitlist-heading')).toBeFocused();
+  await expect(page.locator('#waitlist-note')).toContainText('currently closed');
+  await expect(page.locator('#registration')).toBeHidden();
   expect(calls).toHaveLength(0);
   expect(external).toEqual([]);
 });
@@ -175,7 +186,6 @@ test('return after a rejected action clears previous details and requires new co
   await page.locator('#email').fill(address);
   await page.locator('#role').selectOption({ index: 2 });
   await page.locator('#challenge').fill('Synthetic challenge');
-  await page.locator('#pilot').check();
   await page.locator('#consent').check();
   await page.goto(dev + '/ptc/#confirm=' + 'a'.repeat(43));
   await page.locator('#proof-action').click();
