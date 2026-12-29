@@ -15,6 +15,7 @@
   let cycle = 0;
   let navigation = 0;
   let catalogue;
+  let selected;
   let pending;
   let recheck;
 
@@ -34,6 +35,7 @@
     save.disabled = true;
     form.reset();
     catalogue = null;
+    selected = null;
     choice.replaceChildren();
     history.replaceChildren();
     byId('record').replaceChildren();
@@ -73,9 +75,11 @@
 
   function explain() {
     const item = catalogue?.choices[choice.value];
+    if (item) selected = item;
     byId('scope').textContent = item ? [
       item.description, item.coverage, item.limitations, item.reference
     ].filter(Boolean).map(text => /[.!?]$/.test(text) ? text : text + '.').join(' ') :
+      catalogue.choices.length ? 'Your previous selection is unavailable. Choose another technology and version.' :
       'No supported version is available. Keep your wording here and reload the catalogue.';
     save.disabled = !item;
     byId('reload').hidden = Boolean(item);
@@ -94,6 +98,11 @@
       catalogue = data;
       choice.replaceChildren(...data.choices.map((item, index) =>
         new Option(item.name + ' ' + item.version + ' / ' + item.implementation, index)));
+      // A catalogue refresh can reorder or withdraw versions while a draft is open.
+      if (selected) {
+        choice.selectedIndex = data.choices.findIndex(item =>
+          item.id === selected.id && item.version === selected.version);
+      }
       explain();
       if (retrying && document.activeElement === choice && !choice.options.length) byId('reload').focus();
     }, () => {
@@ -205,6 +214,7 @@
       pending = null;
       for (const field of form.elements) field.disabled = false;
       form.reset();
+      selected = null;
       feedback.textContent = '';
       save.disabled = false;
       if (current === navigation) {
