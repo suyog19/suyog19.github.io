@@ -16,6 +16,8 @@
   const privacyLink = document.getElementById('learner-privacy-link');
   const grievanceLink = document.getElementById('learner-grievance-link');
 
+  const ptcEntry = document.getElementById('ptc-entry');
+
   function loginUrl() { return '/learn/?continue=' + encodeURIComponent(window.location.pathname + window.location.search); }
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -299,25 +301,53 @@
     renderProfile(summary.learner);
     return notificationHeading || firstCourseHeading;
   }
+  // A late response belongs only to the session and view that started it,
+  // even when logout could not reach the server or history restores the tab.
+  let generation = 0;
   async function initialise(focusAfterLoad) {
+    const attempt = ++generation;
+    const session = auth.token();
+    const current = () => attempt === generation && session === auth.token();
+    if (ptcEntry) ptcEntry.hidden = true;
     shell.hidden = true; userLabel.textContent = ''; currentAction.replaceChildren(); applicationList.replaceChildren(); profileDetails.replaceChildren(); profileEmpty.hidden = true;
     retryButton.disabled = true; errorActions.hidden = true; status.textContent = 'Checking your secure session…'; status.hidden = false;
     try {
-      const user = await auth.restore(); if (!user) { window.location.replace(loginUrl()); return; }
+      const user = await auth.restore();
+      if (attempt !== generation) return;
+      if (!user) {
+        if (!auth.token()) window.location.replace(loginUrl());
+        return;
+      }
+      if (!current()) return;
+      if (ptcEntry && auth.ptcAvailable) ptcEntry.hidden = !auth.ptcAvailable();
       const summary = await auth.request('/me/learning-summary', { method: 'GET' });
+      if (!current()) return;
       userLabel.textContent = user.emailId || 'Learner session'; const focusTarget = renderSummary(summary); shell.hidden = false; status.hidden = true;
       if (focusAfterLoad && focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus();
     } catch (error) {
+      if (attempt !== generation || (auth.token() && !current())) return;
       if (error.status === 401 || error.status === 403) { window.location.replace(loginUrl()); return; }
       status.textContent = 'My Learning is temporarily unavailable. Your application, payment and enrolment records are not changed by this display problem.'; errorActions.hidden = false;
-    } finally { retryButton.disabled = false; }
+    } finally { if (attempt === generation) retryButton.disabled = false; }
   }
   logoutButton.addEventListener('click', async () => {
+    generation += 1;
+    if (ptcEntry) ptcEntry.hidden = true;
     logoutButton.disabled = true; userLabel.textContent = ''; currentAction.replaceChildren(); applicationList.replaceChildren(); profileDetails.replaceChildren(); profileEmpty.hidden = true;
     if (await auth.logout()) { window.location.replace('/learn/'); return; }
     shell.hidden = true; status.textContent = 'Signed out on this device, but the service could not confirm server sign-out. Close this window on a shared device and contact support if this continues.'; status.hidden = false; errorActions.hidden = false;
   });
   retryButton.addEventListener('click', () => initialise(true));
   window.sjLearnerShell = { initialise, renderJourney, renderSummary };
-  if (!window.__SJ_DISABLE_AUTO_INIT__) initialise();
+  if (!window.__SJ_DISABLE_AUTO_INIT__) {
+    // A same-tab logout in PTC must also invalidate history-restored Learning views.
+    window.addEventListener('pagehide', () => {
+      generation += 1;
+      shell.hidden = true;
+      userLabel.textContent = '';
+      if (ptcEntry) ptcEntry.hidden = true;
+    });
+    window.addEventListener('pageshow', event => { if (event.persisted) initialise(); });
+    initialise();
+  }
 }());

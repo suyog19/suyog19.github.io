@@ -19,6 +19,7 @@ PRIVATE_ROUTE_PREFIXES = (
     "/apply/",
     "/learn/",
     "/my-learning/",
+    "/ptc/app/",
     "/training/register-interest/",
 )
 SPECIAL_PUBLIC_NOINDEX_FILES = {"404.html": "/404.html"}

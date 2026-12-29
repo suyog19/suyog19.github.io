@@ -16,6 +16,7 @@ PRIVATE_ROUTE_PREFIXES = (
     "/apply/",
     "/learn/",
     "/my-learning/",
+    "/ptc/app/",
     "/training/register-interest/",
 )
 EXCLUDED_TOP_LEVEL_DIRECTORIES = {"node_modules", "playwright-report", "test-results"}
