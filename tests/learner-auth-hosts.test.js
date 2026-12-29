@@ -40,3 +40,22 @@ test('protected return destinations are exact, bounded, and preserve safe task i
   assert.equal(client.safeDestination('/my-learning/../admin/'), '/my-learning/');
   assert.equal(client.safeDestination('https://evil.example/my-learning/'), '/my-learning/');
 });
+
+test('PTC sign-in returns to the exact Dev route without carrying query or fragment', () => {
+  const client = auth('localhost');
+  assert.equal(client.safeDestination('/ptc/app/?next=elsewhere#other'), '/ptc/app/');
+  assert.equal(client.safeDestination('https://evil.example/ptc/app/'), '/my-learning/');
+  assert.equal(client.safeDestination('/ptc/app/other/'), '/my-learning/');
+  assert.equal(auth('suyogjoshi.com').safeDestination('/ptc/app/'), '/my-learning/');
+});
+
+test('A pending profile response cannot repopulate customer storage after logout', async () => {
+  let finish;
+  const client = auth('localhost', () => new Promise(resolve => { finish = resolve; }));
+  client.saveSession('first', { userId: 'learner' });
+  const pending = client.restore();
+  client.clearSession();
+  finish({ ok: true, json: async () => ({ user: { userId: 'learner' } }) });
+  assert.equal(await pending, null);
+  assert.equal(client.readUser(), null);
+});

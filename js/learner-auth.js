@@ -1,6 +1,7 @@
 (function () {
   'use strict';
 
+  const DEV_API = 'https://api-dev.suyogjoshi.com';
   const TOKEN_KEY = 'sj_learner_access_token';
   const USER_KEY = 'sj_learner_user';
   const SAFE_DESTINATIONS = new Set(['/my-learning/', '/my-learning/payment/', '/my-learning/balance/', '/my-learning/change/', '/learn/', '/apply/']);
@@ -8,9 +9,14 @@
 
   function apiBaseUrl() {
     const host = window.location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]' || host === 'dev.suyogjoshi.com' || /^[a-z0-9-]+\.suyogjoshi-dev\.pages\.dev$/.test(host || '')) return 'https://api-dev.suyogjoshi.com';
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]' || host === 'dev.suyogjoshi.com' || /^[a-z0-9-]+\.suyogjoshi-dev\.pages\.dev$/.test(host || '')) return DEV_API;
     if (host === 'suyogjoshi.com' || host === 'www.suyogjoshi.com') return 'https://api.suyogjoshi.com';
     return '';
+  }
+
+  // Only Dev has an approved PTC entry. Use the same host selection as Learning.
+  function ptcAvailable() {
+    return apiBaseUrl() === DEV_API;
   }
 
   function safeDestination(value) {
@@ -18,6 +24,7 @@
     try {
       const url = new URL(value, window.location.origin);
       if (url.origin !== window.location.origin || url.username || url.password) return '/my-learning/';
+      if (ptcAvailable() && url.pathname === '/ptc/app/') return url.pathname;
       const allowed = SAFE_DESTINATIONS.has(url.pathname) || SAFE_COURSE_PATH.test(url.pathname);
       if (!allowed) return '/my-learning/';
       const safeQuery = new URLSearchParams();
@@ -76,13 +83,16 @@
   }
 
   async function restore() {
-    if (!token()) return null;
+    const originalToken = token();
+    if (!originalToken) return null;
     try {
       const data = await request('/me', { method: 'GET' });
-      saveSession(token(), data.user);
+      // A late response must not restore a signed-out profile or replace a newer one.
+      if (originalToken !== token()) return null;
+      saveSession(originalToken, data.user);
       return data.user;
     } catch (error) {
-      if (error.status === 401 || error.status === 403) clearSession();
+      if (originalToken === token() && (error.status === 401 || error.status === 403)) clearSession();
       throw error;
     }
   }
@@ -103,5 +113,5 @@
     }
   }
 
-  window.sjLearnerAuth = { apiBaseUrl, clearSession, logout, readUser, request, restore, safeDestination, saveSession, token };
+  window.sjLearnerAuth = { apiBaseUrl, clearSession, logout, ptcAvailable, readUser, request, restore, safeDestination, saveSession, token };
 }());

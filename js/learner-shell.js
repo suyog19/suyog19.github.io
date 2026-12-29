@@ -16,6 +16,8 @@
   const privacyLink = document.getElementById('learner-privacy-link');
   const grievanceLink = document.getElementById('learner-grievance-link');
 
+  const ptcEntry = document.getElementById('ptc-entry');
+
   function loginUrl() { return '/learn/?continue=' + encodeURIComponent(window.location.pathname + window.location.search); }
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -300,10 +302,12 @@
     return notificationHeading || firstCourseHeading;
   }
   async function initialise(focusAfterLoad) {
+    if (ptcEntry) ptcEntry.hidden = true;
     shell.hidden = true; userLabel.textContent = ''; currentAction.replaceChildren(); applicationList.replaceChildren(); profileDetails.replaceChildren(); profileEmpty.hidden = true;
     retryButton.disabled = true; errorActions.hidden = true; status.textContent = 'Checking your secure session…'; status.hidden = false;
     try {
       const user = await auth.restore(); if (!user) { window.location.replace(loginUrl()); return; }
+      if (ptcEntry && auth.ptcAvailable) ptcEntry.hidden = !auth.ptcAvailable();
       const summary = await auth.request('/me/learning-summary', { method: 'GET' });
       userLabel.textContent = user.emailId || 'Learner session'; const focusTarget = renderSummary(summary); shell.hidden = false; status.hidden = true;
       if (focusAfterLoad && focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus();
@@ -319,5 +323,14 @@
   });
   retryButton.addEventListener('click', () => initialise(true));
   window.sjLearnerShell = { initialise, renderJourney, renderSummary };
-  if (!window.__SJ_DISABLE_AUTO_INIT__) initialise();
+  if (!window.__SJ_DISABLE_AUTO_INIT__) {
+    // A same-tab logout in PTC must also invalidate history-restored Learning views.
+    window.addEventListener('pagehide', () => {
+      shell.hidden = true;
+      userLabel.textContent = '';
+      if (ptcEntry) ptcEntry.hidden = true;
+    });
+    window.addEventListener('pageshow', event => { if (event.persisted) initialise(); });
+    initialise();
+  }
 }());

@@ -15,6 +15,7 @@ const excludedRoutes = new Set([
   'my-learning/change/index.html',
   'my-learning/payment/index.html',
   'ptc/index.html',
+  'ptc/app/index.html',
   'ptn/index.html',
   'training/applied-python-ai-ml/index.html',
   'training/policies/privacy/index.html',
@@ -54,7 +55,17 @@ test('products are discoverable only through the homepage cards outside their ow
     for (const file of htmlFiles()) {
       if (file === route) continue;
       const content = file === 'index.html' ? home.replace(discovery, '') : source(file);
-      assert.doesNotMatch(content, links, file);
+      // Only the private Dev account menu links to the protected app.
+      const entry = '<a id="ptc-entry" href="../ptc/app/" hidden>Personal Technology Companion</a>';
+      if (file === 'my-learning/index.html' && product === 'ptc') {
+        assert.ok(content.includes(entry));
+        assert.doesNotMatch(content.replace(entry, ''), links, file);
+      } else if (file === 'ptc/app/index.html' && product === 'ptc') {
+        assert.match(content, /<meta name="robots" content="noindex, nofollow">/);
+        assert.doesNotMatch(content.replace(/<link rel="canonical" [^>]+>/, ''), links, file);
+      } else {
+        assert.doesNotMatch(content, links, file);
+      }
     }
   }
 });
@@ -63,7 +74,7 @@ test('every public page exposes the approved professional-platform navigation', 
   const files = htmlFiles();
   const publicPages = files.filter((file) => !excludedRoutes.has(file));
 
-  assert.equal(files.length, 86, 'update the public-route classification when routes change');
+  assert.equal(files.length, 87, 'update the public-route classification when routes change');
   assert.equal(publicPages.length, 73);
   assert.ok(publicPages.includes('training/events/ai-engineering-roles-2026/index.html'), 'the canonical event retains the public shell');
   assert.ok(publicPages.includes('newsletter/index.html'), 'the newsletter entry point must remain in the public route set');

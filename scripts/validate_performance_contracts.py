@@ -70,7 +70,7 @@ def validate(root: Path = ROOT) -> list[str]:
                 errors.append(f"{relative}: duplicate {kind} references: {duplicates}")
 
         learning = [href for href in page.stylesheets if urlparse(href).path.endswith("/css/learning.css")]
-        if learning and route_root(path, root) not in LEARNING_ROOTS:
+        if learning and route_root(path, root) not in LEARNING_ROOTS and relative != "ptc/app/index.html":
             errors.append(f"{relative}: unrelated route loads css/learning.css")
 
         support = [href for href in page.stylesheets if urlparse(href).path.endswith("/css/support.css")]
