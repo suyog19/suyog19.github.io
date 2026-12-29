@@ -34,6 +34,7 @@
   }
 
   function display(value) {
+    if (value === 'request_saved') return 'Request saved';
     if (value == null) return 'Unavailable';
     if (typeof value === 'boolean') return value ? 'Yes' : 'No';
     if (Array.isArray(value)) return value.map(display).join(', ') || 'None';

@@ -1,0 +1,64 @@
+.software-signal-learning .workspace {
+  width: min(100% - 2rem, 1140px);
+  max-width: 1140px;
+  overflow-wrap: anywhere;
+  padding-block: clamp(1rem, 2vw, 2rem);
+}
+
+.workspace h1 { font-size: clamp(1.45rem, 3vw, 2.5rem); margin: 0; line-height: 1.2; }
+.workspace-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .65rem; }
+.workspace:has(#workspace:not([hidden])) #ptc-status { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; }
+.workspace #ptc-status { font-size: .95rem; margin: .5rem 0; }
+.workspace nav, .workspace .learning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+}
+.workspace nav {
+  justify-content: space-between;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--learning-border);
+}
+.workspace #today {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: clamp(1rem, 3vw, 3rem);
+}
+.workspace :is(form, article, aside) { min-width: 0; margin-block: 1rem; }
+.workspace :is(form, article) {
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--learning-border);
+  border-top: 4px solid var(--learning-accent);
+  background: white;
+  border-radius: .75rem;
+}
+.workspace h2 { margin: 0 0 1.2rem; font-size: 1.55rem; }
+.workspace :is(label, legend, dt) { font-weight: 600; }
+.workspace :is(textarea, select) {
+  display: block;
+  width: 100%;
+  margin: .4rem 0 1rem;
+  border: 1px solid #738580;
+  border-radius: .4rem;
+  padding: .75rem;
+  font: inherit;
+  background: white;
+  color: inherit;
+}
+.workspace textarea { resize: vertical; }
+.workspace #expression { font-size: 1.15rem; }
+.workspace fieldset { border: 0; padding: 0; margin: 1rem 0; min-width: 0; }
+.workspace fieldset label { display: inline-block; padding: .5rem .65rem .5rem 0; font-weight: 400; }
+.workspace input { accent-color: var(--learning-accent); }
+.workspace #scope { background: var(--learning-accent-soft); padding: .9rem; font-size: .94rem; }
+.workspace #history a { display: block; padding-block: 1rem; border-top: 1px solid var(--learning-border); }
+.workspace #history strong { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.workspace :is(small, time) { display: block; margin-block: .35rem; font-size: .88rem; }
+.workspace #record p, .workspace dd { white-space: pre-wrap; margin: .25rem 0 1rem; }
+.workspace #record p { font-size: 1.25rem; }
+.workspace #record strong { color: var(--learning-accent); }
+.workspace #feedback:empty, .workspace #update:empty { margin: 0; }
+@media (max-width: 760px) {
+  .workspace #today { grid-template-columns: minmax(0, 1fr); }
+}

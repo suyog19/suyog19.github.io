@@ -13,6 +13,7 @@
   // A browser history restore can finish after the customer has switched accounts.
   let generation = 0;
   async function enter() {
+    window.ptcWorkspace.close();
     retry.hidden = true;
     status.textContent = 'Checking access...';
     if (!auth.ptcAvailable()) {
@@ -30,6 +31,7 @@
       if (attempt !== generation || session !== auth.token()) return;
       if (result && result.access === 'customer') {
         status.textContent = 'You have access to Personal Technology Companion.';
+        window.ptcWorkspace.open(session, enter);
         return;
       }
     } catch (error) {
@@ -53,6 +55,7 @@
   }
 
   logout.addEventListener('click', async () => {
+    window.ptcWorkspace.close();
     generation += 1;
     logout.hidden = true;
     retry.hidden = true;
@@ -67,6 +70,7 @@
   retry.addEventListener('click', enter);
   window.addEventListener('pageshow', enter);
   window.addEventListener('pagehide', () => {
+    window.ptcWorkspace.close();
     status.textContent = 'Checking access...';
     generation += 1;
     logout.hidden = true;

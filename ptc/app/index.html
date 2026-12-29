@@ -24,6 +24,7 @@
   <link rel="icon" type="image/svg+xml" href="../../favicon.svg">
   <link rel="icon" type="image/x-icon" href="../../favicon.ico">
   <meta http-equiv="Cache-Control" content="no-store">
+  <link rel="stylesheet" href="../../css/ptc-workspace.css">
 </head>
 <body class="learner-page software-signal-learning">
   <header class="site-header">
@@ -34,18 +35,57 @@
       </a>
     </div>
   </header>
-  <main class="container learner-shell">
+  <main class="container workspace">
     <p class="learning-eyebrow">Private workspace</p>
-    <h1>Personal Technology Companion</h1>
-    <p id="ptc-status" class="learning-intro" role="status">Checking access&hellip;</p>
-    <button id="ptc-retry" class="btn btn-primary" type="button" hidden>Try again</button>
-    <div class="learning-actions">
-      <a href="../../my-learning/">My Learning</a>
-      <button id="ptc-logout" class="btn btn-secondary" type="button" hidden>Log out</button>
+    <div class="workspace-heading">
+      <h1>Personal Technology Companion</h1>
+      <p id="ptc-status" class="learning-intro" role="status">Checking access&hellip;</p>
+      <button id="ptc-retry" class="btn btn-primary" type="button" hidden>Try again</button>
+      <div class="learning-actions">
+        <a href="../../my-learning/">My Learning</a>
+        <button id="ptc-logout" class="btn btn-secondary" type="button" hidden>Log out</button>
+      </div>
     </div>
+    <section id="workspace" hidden>
+      <nav aria-label="Workspace"><a href="#today">Today</a> <span id="account"></span></nav>
+      <p id="update" role="status"></p>
+      <div id="today">
+        <form id="intake" autocomplete="off">
+          <h2 tabindex="-1">Tell Companion</h2>
+          <label for="expression">What would you like to investigate?</label>
+          <textarea id="expression" name="expression" rows="5" required></textarea>
+          <label for="choice">Technology and version</label>
+          <select id="choice" required aria-describedby="scope"></select>
+          <p id="scope"></p>
+          <button class="btn btn-secondary" id="reload" type="button" hidden>Reload catalogue</button>
+          <fieldset>
+            <legend>Your relationship (optional)</legend>
+            <label><input name="relationship" value="using" type="checkbox"> Using</label>
+            <label><input name="relationship" value="evaluating" type="checkbox"> Evaluating</label>
+            <label><input name="relationship" value="learning" type="checkbox"> Learning</label>
+            <label><input name="relationship" value="following" type="checkbox"> Following</label>
+          </fieldset>
+          <label for="context">Context (optional)</label>
+          <textarea id="context" name="context" rows="2"></textarea>
+          <button id="save" class="btn btn-learning" disabled>Save request</button>
+          <p id="feedback" role="status"></p>
+        </form>
+        <aside aria-labelledby="history-title">
+          <h2 id="history-title">Investigations</h2>
+          <div id="history"></div>
+          <button type="button" class="btn btn-secondary" id="refresh">Refresh history</button>
+        </aside>
+      </div>
+      <article id="detail" hidden>
+        <h2 tabindex="-1">Investigation</h2>
+        <div id="record"></div>
+        <a href="#today">Back to Today</a>
+      </article>
+    </section>
     <noscript>Enable JavaScript to sign in.</noscript>
   </main>
   <script src="../../js/learner-auth.js"></script>
+  <script src="../../js/ptc-workspace.js"></script>
   <script src="../../js/ptc-entry.js"></script>
 </body>
 </html>

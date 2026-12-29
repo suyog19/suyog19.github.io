@@ -26,6 +26,8 @@ async function platform(page) {
     }
     if (path === '/me') return route.fulfill({ json: { user } });
     if (path === '/me/learning-summary') return route.fulfill({ json: { applications: [] } });
+    if (path === '/ptc/catalogue') return route.fulfill({ json: { choices: [] } });
+    if (path === '/ptc/investigations') return route.fulfill({ json: { investigations: [] } });
     expect(path).toBe('/ptc/session');
     return route.fulfill({ status: state.status, json: state.status === 200 ? { access: 'customer' } : {} });
   });
