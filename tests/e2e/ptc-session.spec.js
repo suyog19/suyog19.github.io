@@ -26,6 +26,11 @@ async function platform(page) {
     }
     if (path === '/me') return route.fulfill({ json: { user } });
     if (path === '/me/learning-summary') return route.fulfill({ json: { applications: [] } });
+    if (path === '/ptc/catalogue') return route.fulfill({ json: { choices: state.choices || [] } });
+    if (path === '/ptc/investigations') {
+      return route.fulfill({ json: { investigations: state.history || [] } });
+    }
+    if (path === '/ptc/investigations/previous') return route.fulfill({ json: state.history[0] });
     expect(path).toBe('/ptc/session');
     return route.fulfill({ status: state.status, json: state.status === 200 ? { access: 'customer' } : {} });
   });
@@ -120,4 +125,39 @@ test('PTC without a session offers the existing login even when an admin is sign
   await page.addInitScript(() => sessionStorage.setItem('sj_admin_access_token', 'separate-admin'));
   await page.goto('/ptc/app/');
   await expect(page.locator('#learner-email')).toBeVisible();
+});
+
+test('Today keeps the draft version across catalogue changes and detail navigation', async ({ page }) => {
+  const state = await platform(page);
+  const first = { id: 'python', name: 'Python', version: '3.12', implementation: 'CPython' };
+  const second = { ...first, version: '3.13' };
+  state.choices = [first, second];
+  state.history = [{
+    investigation_id: 'previous', technology: 'Python', version: '3.12', relationships: [],
+    created_at: '2026-12-29T00:00:00Z', expression: 'Earlier request', catalogue_revision: 1,
+  }];
+  await page.goto('/ptc/app/');
+  await login(page);
+  const choice = page.locator('#choice');
+  await choice.selectOption({ index: 1 });
+  await page.locator('#expression').fill('Check my upgrade');
+
+  async function revisit(choices) {
+    await page.locator('#history a').click();
+    await expect(page.locator('#detail')).toBeVisible();
+    state.choices = choices;
+    const loaded = page.waitForResponse('**/ptc/catalogue');
+    await page.getByText('Back to Today').click();
+    await loaded;
+    await expect(choice.locator('option')).toHaveCount(choices.length);
+    await expect(page.locator('#expression')).toHaveValue('Check my upgrade');
+  }
+
+  await revisit([second, first]);
+  await expect(choice.locator('option:checked')).toContainText('3.13');
+  await revisit([first]);
+  await expect(page.locator('#scope')).toContainText('Choose');
+  await expect(page.locator('#save')).toBeDisabled();
+  await choice.selectOption('0');
+  await expect(page.locator('#save')).toBeEnabled();
 });
