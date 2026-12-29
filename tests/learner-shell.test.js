@@ -43,6 +43,7 @@ function harness(authOverrides = {}) {
       __SJ_DISABLE_AUTO_INIT__: true,
       location: { pathname: '/my-learning/', search: '', replace() {} },
       sjLearnerAuth: {
+        token: () => 'fixture',
         restore: async () => ({ emailId: 'learner@example.com' }),
         request: async () => ({}),
         logout: async () => true,
@@ -607,4 +608,26 @@ test('My Learning markup uses a conditional notice and learner-friendly support 
   const css = fs.readFileSync('css/learning.css', 'utf8');
   assert.match(css, /@media \(max-width: 480px\)[\s\S]*\.software-signal-learning \.header-inner \{[\s\S]*grid-template-columns: auto minmax\(0,1fr\) auto/);
   assert.match(css, /\.software-signal-learning \.brand-text \{ display: none; \}/);
+});
+
+test('A late summary cannot reveal a prior profile after logout or account change', async () => {
+  for (const action of ['logout', 'switch']) {
+    const started = Promise.withResolvers();
+    const delayed = Promise.withResolvers();
+    let currentToken = 'first';
+    const { shell, elements } = harness({
+      token: () => currentToken,
+      request: () => { started.resolve(); return delayed.promise; },
+      logout: async () => { currentToken = ''; return false; },
+    });
+    const pending = shell.initialise();
+    await started.promise;
+    if (action === 'logout') await elements['learner-logout'].listeners.click();
+    else currentToken = 'second';
+    delayed.resolve(summary());
+    await pending;
+    assert.equal(elements['learner-shell'].hidden, true);
+    assert.equal(elements['learner-user-label'].textContent, '');
+    assert.equal(elements['learner-profile-details'].children.length, 0);
+  }
 });

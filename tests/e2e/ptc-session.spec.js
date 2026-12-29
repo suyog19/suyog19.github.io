@@ -58,7 +58,6 @@ for (const width of [390, 1440]) {
     await expect(page).toHaveURL(/\/learn\/$/);
     expect(state.active).toBe(false);
     expect(await page.evaluate(() => sessionStorage.getItem('sj_admin_access_token'))).toBe('separate-admin');
-    expect(await page.evaluate(() => sessionStorage.getItem('sj_admin_access_token'))).toBe('separate-admin');
     await page.goto('/my-learning/');
     await expect(page.locator('#learner-email')).toBeVisible();
   });
@@ -117,13 +116,6 @@ test('A history-restored Learning view revalidates after logout', async ({ page 
 });
 
 test('PTC without a session offers the existing login even when an admin is signed in', async ({ page }) => {
-  await platform(page);
-  await page.addInitScript(() => sessionStorage.setItem('sj_admin_access_token', 'separate-admin'));
-  await page.goto('/ptc/app/');
-  await expect(page.locator('#learner-email')).toBeVisible();
-});
-
-test('PTC without a customer session returns to sign-in even when an admin is signed in', async ({ page }) => {
   await platform(page);
   await page.addInitScript(() => sessionStorage.setItem('sj_admin_access_token', 'separate-admin'));
   await page.goto('/ptc/app/');
