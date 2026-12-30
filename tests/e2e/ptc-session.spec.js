@@ -161,3 +161,50 @@ test('Today keeps the draft version across catalogue changes and detail navigati
   await choice.selectOption('0');
   await expect(page.locator('#save')).toBeEnabled();
 });
+
+
+for (const width of [390, 1440]) {
+  test('Confirmed scope resumes only by explicit command at ' + width, async ({ page }) => {
+    const state = await platform(page);
+    state.choices = [{ id: 'python', name: 'Python', version: '3.12', implementation: 'CPython' }];
+    const saved = {
+      investigation_id: 'previous', technology: 'Python', version: '3.12', relationships: [],
+      created_at: '2026-12-29T00:00:00Z', expression: 'Earlier request', catalogue_revision: 1,
+      status: 'confirmed', scope: 'previous-scope', coverage: 'Lifecycle only',
+      turns: [{turn:'original',confirmed:true,needs:[],subjects:[],relationships:[],
+        facts:[],preferences:[],unknowns:[],exclusions:[]}],
+    };
+    state.history = [saved];
+    let posts = 0;
+    await page.route('**/ptc/investigations', route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const data = route.request().postDataJSON();
+      expect(data).toEqual({ action:'confirm', investigation_id:'previous',
+        operation:expect.stringMatching(/^resume-/), parent:'original', scope:'previous-scope' });
+      posts++;
+      saved.status = 'plan_adopted';
+      return route.fulfill({json:saved});
+    });
+    await page.setViewportSize({width,height:850});
+    await page.goto('/ptc/app/');
+    await login(page);
+    await page.locator('#history a').click();
+    const resume = page.getByRole('button',{name:'Continue planning'});
+    await expect(resume).toBeVisible();
+    await expect(page.getByRole('button',{name:'Confirm requirement and scope'})).toHaveCount(0);
+    expect(posts).toBe(0);
+    const edits = page.getByRole('textbox', { name: 'Refine your request' });
+    await edits.fill('A pending edit');
+    await resume.click();
+    await expect(edits).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Update requirement' })).toBeVisible();
+    expect(posts).toBe(0);
+    await edits.fill('');
+    await resume.click();
+    await expect(page.locator('#detail')).toContainText('Plan prepared');
+    await expect(resume).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator('#detail')).toContainText('Plan prepared');
+    expect(posts).toBe(1);
+  });
+}

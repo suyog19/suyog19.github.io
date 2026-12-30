@@ -128,7 +128,7 @@
     understood: 'Ready for your review',
     partially_understood: 'Some details need clarification',
     clarification_required: 'Waiting for your answer',
-    confirmed: 'Requirement confirmed. Planning is unavailable.',
+    confirmed: 'Requirement confirmed. Planning is unfinished.',
     plan_adopted: 'Plan prepared. Research has not started.',
     review_required: 'Plan waiting for review',
     unsupported: 'Outside available coverage',
@@ -179,13 +179,14 @@
     message.setAttribute('role', 'status');
     const commands = new Map();
 
-    function send(action, data) {
+    function send(action, data, resume = false) {
       const signature = JSON.stringify([action, data]);
-      if (!commands.has(signature)) commands.set(signature, crypto.randomUUID());
+      if (!commands.has(signature)) commands.set(signature, (resume ? 'resume-' : '') + crypto.randomUUID());
       const controls = actions.querySelectorAll('button,textarea');
       const trigger = document.activeElement;
       controls.forEach(control => { control.disabled = true; });
-      message.textContent = action === 'confirm' ? 'Recording your confirmation...' : 'Interpreting your request...';
+      message.textContent = resume ? 'Continuing from your saved requirement...' :
+        action === 'confirm' ? 'Recording your confirmation...' : 'Interpreting your request...';
       call(collection, result => {
         if (navigation !== current) return;
         show(result);
@@ -241,6 +242,19 @@
       submit.type = 'button';
       submit.onclick = () => send('turns', { parent: latest.turn, text: text.value });
       actions.append(label, text, submit);
+      if (row.status === 'confirmed' && latest.confirmed && row.scope) {
+        const resume = node('button', 'Continue planning');
+        resume.type = 'button';
+        resume.onclick = () => {
+          if (text.value) {
+            message.textContent = 'Send your edits or clear them to continue from the saved requirement.';
+            text.focus();
+            return;
+          }
+          send('confirm', { parent: latest.turn, scope: row.scope }, true);
+        };
+        actions.prepend(resume);
+      }
       if (row.status === 'understood' && !latest.confirmed) {
         const confirm = node('button', 'Confirm requirement and scope');
         confirm.type = 'button';
