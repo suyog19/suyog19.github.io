@@ -193,6 +193,13 @@ for (const width of [390, 1440]) {
     await expect(resume).toBeVisible();
     await expect(page.getByRole('button',{name:'Confirm requirement and scope'})).toHaveCount(0);
     expect(posts).toBe(0);
+    const edits = page.getByRole('textbox', { name: 'Refine your request' });
+    await edits.fill('A pending edit');
+    await resume.click();
+    await expect(edits).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Update requirement' })).toBeVisible();
+    expect(posts).toBe(0);
+    await edits.fill('');
     await resume.click();
     await expect(page.locator('#detail')).toContainText('Plan prepared');
     await expect(resume).toHaveCount(0);

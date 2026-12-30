@@ -233,11 +233,6 @@
       start.type = 'button';
       start.onclick = () => send('understand', {});
       actions.append(start);
-    } else if (row.status === 'confirmed' && latest?.confirmed && row.scope) {
-      const resume = node('button', 'Continue planning');
-      resume.type = 'button';
-      resume.onclick = () => send('confirm', { parent: latest.turn, scope: row.scope }, true);
-      actions.append(resume);
     } else if (latest && !['pending', 'unresolved'].includes(row.status)) {
       const label = node('label', latest.question ? 'Your answer' : 'Refine your request');
       const text = node('textarea', '');
@@ -247,6 +242,19 @@
       submit.type = 'button';
       submit.onclick = () => send('turns', { parent: latest.turn, text: text.value });
       actions.append(label, text, submit);
+      if (row.status === 'confirmed' && latest.confirmed && row.scope) {
+        const resume = node('button', 'Continue planning');
+        resume.type = 'button';
+        resume.onclick = () => {
+          if (text.value) {
+            message.textContent = 'Send your edits or clear them to continue from the saved requirement.';
+            text.focus();
+            return;
+          }
+          send('confirm', { parent: latest.turn, scope: row.scope }, true);
+        };
+        actions.prepend(resume);
+      }
       if (row.status === 'understood' && !latest.confirmed) {
         const confirm = node('button', 'Confirm requirement and scope');
         confirm.type = 'button';
