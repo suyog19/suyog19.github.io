@@ -22,6 +22,7 @@
     expires_on: 'Replay expiry (UTC, exclusive)', global_micros: 'Overall budget (micro-USD)',
     owner_micros: 'Customer budget (micro-USD)', task_micros: 'Investigation budget (micro-USD)',
     role_micros: 'Agent budget (micro-USD)', public_age_days: 'Maximum public evidence age (days)',
+    companion_dispatch: 'Allow protected Companion and Review models',
     effort: 'Reasoning effort', capabilities: 'Tool routes', offline_enabled: 'Offline enabled',
     coverage: 'Coverage', limitations: 'Limitations', technology: 'Technology ID',
     name: 'Display name', location: 'Source location', rights: 'Rights reference',
@@ -338,12 +339,12 @@
         });
         form.append(el('p', 'Supported routes: ' + display(data.routes), 'ptc-note'));
       } else {
-        form.append(el('p', 'Current emergencies override earlier assignments. Ordinary saves affect new work. Existing bound development admissions close on a policy change.', 'ptc-note'));
-        controls('Execution', ['emergency_stop', 'research_plan_enabled', 'research_plan_schema']);
+        form.append(el('p', 'Current emergencies override earlier assignments. Policy changes close bound development and protected investigations.', 'ptc-note'));
+        controls('Execution', ['emergency_stop', 'companion_dispatch', 'research_plan_enabled', 'research_plan_schema'].filter(key => key in data.settings));
         const resources = Object.entries(data.settings.resources);
         const execution = group('Requests and recovery', Object.fromEntries(resources.filter(([key]) => !key.endsWith('_micros'))));
         controls('Evidence and advisory review', ['advisory_review_min_priority', 'reuse_public', 'public_age_days', 'public_sources', 'revoked_sources', 'revoked_exa_sources']);
-        const budgets = group('Financial / Synthetic micro-USD', Object.fromEntries(resources.filter(([key]) => key.endsWith('_micros'))));
+        const budgets = group('Financial limits (micro-USD)', Object.fromEntries(resources.filter(([key]) => key.endsWith('_micros'))));
         const tariff = group('Synthetic tariff / micro-USD', data.settings.tariff);
         reads.push(() => ({ resources: { ...execution(), ...budgets() }, tariff: tariff() }));
         form.append(el('p', 'Spending authority is separate. No new spend is authorized. Source-specific settings are under Source Catalogue.', 'ptc-note'));

@@ -107,3 +107,24 @@ test('An administrator finds a subject after the first directory page', async ({
   await expect(page.locator('#ptc-content h3').last()).toContainText('later-subject');
   expect(calls).toEqual([null, cursor]);
 });
+
+test('Protected model dispatch follows the saved Admin revision', async ({ page, baseURL }) => {
+  let update;
+  await open(page, baseURL, route => {
+    const request = route.request();
+    if (request.method() === 'POST') update = request.postDataJSON();
+    if (request.url().endsWith('/access')) return route.fulfill({ json: { decisions: [] } });
+    return route.fulfill({ json: {
+      revision: update ? 4 : 3, reasons: ['maintenance'], development: {},
+      settings: { resources: {}, tariff: {}, companion_dispatch: Boolean(update) },
+    } });
+  });
+  await page.getByRole('button', { name: 'Policies', exact: true }).click();
+  const toggle = page.locator('input[name="companion_dispatch"]');
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(() => update?.value.companion_dispatch).toBe(true);
+  expect(update.expected).toBe(3);
+  await expect(toggle).toBeChecked();
+});
