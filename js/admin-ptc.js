@@ -338,6 +338,11 @@
           const read = group(name, data.settings[key], data.choices);
           reads.push(() => ({ [key]: read() }));
         });
+        if (data.research_qualification) {
+          const status = Object.entries(data.research_qualification)
+            .map(([role, qualified]) => roles[role] + ' / ' + (qualified ? 'Eligible' : 'No matching grant'));
+          form.append(el('p', 'Research role eligibility at last read: ' + status.join(', '), 'ptc-note'));
+        }
         form.append(el('p', 'Supported routes: ' + display(data.routes), 'ptc-note'));
       } else {
         form.append(el('p', 'Current emergencies override earlier assignments. Policy changes close bound development and protected investigations.', 'ptc-note'));
