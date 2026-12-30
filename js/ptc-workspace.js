@@ -14,6 +14,10 @@
   let session;
   let cycle = 0;
   let navigation = 0;
+  let poll;
+  const active = new Set([
+    'queued', 'starting', 'planning', 'reviewing', 'correcting', 'resuming', 'restarting',
+  ]);
   let catalogue;
   let selected;
   let pending;
@@ -27,6 +31,7 @@
 
   function close() {
     cycle++;
+    clearTimeout(poll);
     navigation++;
     session = null;
     root.hidden = true;
@@ -124,17 +129,24 @@
   const progress = {
     request_saved: 'Request saved',
     pending: 'Awaiting a recorded outcome',
-    unresolved: 'The last operation needs checking',
+    unresolved: 'The last operation was interrupted. Contact support to check the saved outcome.',
     understood: 'Ready for your review',
     partially_understood: 'Some details need clarification',
     clarification_required: 'Waiting for your answer',
-    confirmed: 'Requirement confirmed. Planning is unfinished.',
+    queued: 'Requirement confirmed. Preparing to start.',
+    starting: 'Requirement confirmed. Preparing to start.',
+    resuming: 'Preparing to continue your research plan.',
+    restarting: 'Preparing to continue your research plan.',
+    planning: 'Companion is preparing your research plan.',
+    reviewing: 'Your research plan is being reviewed.',
+    correcting: 'Companion is refining your research plan.',
+    confirmed: 'Requirement saved. Planning paused. Continue when available or update your requirement.',
     plan_adopted: 'Plan prepared. Research has not started.',
-    review_required: 'Plan waiting for review',
+    review_required: 'Review is unfinished. Your requirement is saved. Check back later.',
     unsupported: 'Outside available coverage',
     partial: 'Only part of your request could be planned',
     non_success: 'A reviewed plan is unavailable',
-    draft: 'Plan awaiting adoption',
+    draft: 'Planning paused before completion. Check back later.',
     reuse: 'A previous plan was identified',
   };
 
@@ -143,6 +155,7 @@
   }
 
   function refresh() {
+    clearTimeout(poll);
     history.textContent = 'Loading investigations...';
     const current = navigation;
     call(collection, data => {
@@ -151,12 +164,24 @@
       if (!data.investigations.length) {
         history.textContent = 'No investigations yet. Save a request to find it here later.';
       }
+      const tracking = [];
       for (const row of data.investigations) {
         const link = node('a', '');
         link.href = '#investigation/' + row.investigation_id;
         link.append(node('strong', row.expression), node('small', scope(row) + ' | ' + status(row)), node('time', when(row)));
         history.append(link);
+        if (active.has(row.status)) tracking.push({ row, label: link.querySelector('small') });
       }
+      // Update text in place to preserve focus on a history link.
+      if (tracking.length) watch(collection, result => {
+        for (const item of tracking) {
+          const saved = result.investigations.find(entry => entry.investigation_id === item.row.investigation_id);
+          if (!saved) return refresh();
+          item.row = saved;
+          item.label.textContent = scope(saved) + ' | ' + status(saved);
+        }
+        return tracking.some(item => active.has(item.row.status));
+      });
     }, () => {
       if (current === navigation) history.textContent = 'Could not load investigations. Try refreshing history.';
     });
@@ -192,6 +217,21 @@
         show(result);
       }, error => {
         if (navigation !== current) return;
+        // A lost reply may follow a committed confirmation. Resolve it with
+        // a read before offering another action. Never repeat the POST here.
+        if (action === 'confirm' && (!error.status || error.status >= 500)) {
+          message.textContent = 'Checking whether your confirmation was saved...';
+          watch(collection + '/' + encodeURIComponent(row.investigation_id), saved => {
+            if (saved.status === row.status) {
+              controls.forEach(control => { control.disabled = false; });
+              message.textContent = 'Confirmation not yet visible. Check your requirement before retrying.';
+              return false;
+            }
+            show(saved);
+            return false;
+          });
+          return;
+        }
         controls.forEach(control => { control.disabled = false; });
         if (document.activeElement === document.body && actions.contains(trigger)) trigger.focus();
         message.textContent = error.status === 409 ?
@@ -233,7 +273,7 @@
       start.type = 'button';
       start.onclick = () => send('understand', {});
       actions.append(start);
-    } else if (latest && !['pending', 'unresolved'].includes(row.status)) {
+    } else if (latest && !active.has(row.status) && !['pending', 'unresolved'].includes(row.status)) {
       const label = node('label', latest.question ? 'Your answer' : 'Refine your request');
       const text = node('textarea', '');
       label.htmlFor = text.id = 'refinement';
@@ -272,10 +312,40 @@
     record.append(actions, message);
   }
 
-  function show(row) {
+  // Only one read at a time. Ignore results after navigation or sign-out.
+  function watch(path, apply) {
+    const current = navigation;
+    const next = () => {
+      poll = setTimeout(() => {
+        if (current !== navigation) return;
+        call(path, result => {
+          if (current !== navigation) return;
+          update.textContent = '';
+          if (apply(result)) next();
+        }, error => {
+          if (current !== navigation) return;
+          if ([401, 403, 404].includes(error.status)) {
+            update.textContent = 'Investigation unavailable. Reopen it to check access.';
+            return;
+          }
+          update.textContent = 'Could not check progress. Trying again...';
+          next();
+        });
+      }, 2000);
+    };
+    next();
+  }
+
+  function show(row, focus = true) {
     update.textContent = '';
     const record = byId('record');
-    record.replaceChildren(node('strong', status(row)), node('p', row.expression));
+    // Keep the live region mounted when an active operation completes.
+    const stage = focus ? node('strong', status(row)) : record.firstElementChild;
+    stage.setAttribute('role', 'status');
+    stage.textContent = status(row);
+    if (focus) record.replaceChildren(stage);
+    while (stage.nextSibling) stage.nextSibling.remove();
+    record.append(node('p', row.expression));
     const fields = node('dl', '');
     const metadata = [
       ['Technology', scope(row)],
@@ -288,12 +358,20 @@
     for (const [name, value] of metadata) fields.append(node('dt', name), node('dd', value));
     record.append(fields);
     conversation(record, row);
-    focusHeading(byId('detail'));
+    if (focus) focusHeading(byId('detail'));
+    if (active.has(row.status)) {
+      watch(collection + '/' + encodeURIComponent(row.investigation_id), saved => {
+        if (!active.has(saved.status)) return show(saved, false);
+        stage.textContent = status(saved);
+        return true;
+      });
+    }
   }
 
   function navigate(saved) {
     if (!session) return;
     if (session !== auth.token()) return close();
+    clearTimeout(poll);
     const current = ++navigation;
     const id = location.hash.slice('#investigation/'.length);
     const detail = location.hash.startsWith('#investigation/') && Boolean(id);
