@@ -208,3 +208,29 @@ for (const width of [390, 1440]) {
     expect(posts).toBe(1);
   });
 }
+
+for (const width of [390, 1440]) {
+  test('Research progress survives refresh without revealing private evidence at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    const state = await platform(page);
+    const row = {
+      investigation_id: 'previous', technology: 'Python', version: '3.12', relationships: [],
+      created_at: '2026-12-29T00:00:00Z', expression: 'Earlier request', catalogue_revision: 1,
+      status: 'plan_adopted', research: 'investigating', findings: 'private-canary',
+    };
+    state.history = [row];
+    await page.goto('/ptc/app/');
+    await login(page);
+    await page.locator('#history a').click();
+    const detail = page.locator('#detail');
+    await expect(detail).toContainText('Research is in progress');
+    row.research = 'assessing';
+    await expect(detail).toContainText('Checking the findings');
+    row.research = 'partial';
+    await expect(detail).toContainText('Open questions remain');
+    await page.reload();
+    await expect(detail).toContainText('Open questions remain');
+    await expect(page.locator('body')).not.toContainText('private-canary');
+    await expect(page.locator('body')).not.toContainText('Research complete');
+  });
+}

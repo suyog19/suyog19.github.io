@@ -150,7 +150,28 @@
     reuse: 'A previous plan was identified',
   };
 
+  // Use only the fixed progress vocabulary. A reviewed internal result has
+  // no customer-facing findings or delivery action in this increment.
+  const research = new Map([
+    ['investigating', 'Research is in progress. You can return later.'],
+    ['assessing', 'Checking the findings against your request.'],
+    ['scheduled', 'Research is waiting to continue.'],
+    ['checking', 'Companion is checking the research.'],
+    ['reconciliation', 'Research is paused while an earlier operation is checked.'],
+    ['clarification', 'Research needs clarification. Review your request before updating it.'],
+    ['stopped', 'Research stopped before completion. Your saved request is available here.'],
+    ['full', 'Research complete. Findings are saved privately.'],
+    ['partial', 'Research is partially complete. Open questions remain.'],
+    ['unresolved', 'Research ended with unresolved questions.'],
+  ]);
+
+  function inProgress(row) {
+    return active.has(row.status) || (row.status === 'plan_adopted' &&
+      ['investigating', 'assessing', 'scheduled', 'checking'].includes(row.research));
+  }
+
   function status(row) {
+    if (row.status === 'plan_adopted' && research.has(row.research)) return research.get(row.research);
     return progress[row.status || 'request_saved'] || 'Open to check progress';
   }
 
@@ -170,7 +191,7 @@
         link.href = '#investigation/' + row.investigation_id;
         link.append(node('strong', row.expression), node('small', scope(row) + ' | ' + status(row)), node('time', when(row)));
         history.append(link);
-        if (active.has(row.status)) tracking.push({ row, label: link.querySelector('small') });
+        if (inProgress(row)) tracking.push({ row, label: link.querySelector('small') });
       }
       // Update text in place to preserve focus on a history link.
       if (tracking.length) watch(collection, result => {
@@ -180,7 +201,7 @@
           item.row = saved;
           item.label.textContent = scope(saved) + ' | ' + status(saved);
         }
-        return tracking.some(item => active.has(item.row.status));
+        return tracking.some(item => inProgress(item.row));
       });
     }, () => {
       if (current === navigation) history.textContent = 'Could not load investigations. Try refreshing history.';
@@ -359,9 +380,9 @@
     record.append(fields);
     conversation(record, row);
     if (focus) focusHeading(byId('detail'));
-    if (active.has(row.status)) {
+    if (inProgress(row)) {
       watch(collection + '/' + encodeURIComponent(row.investigation_id), saved => {
-        if (!active.has(saved.status)) return show(saved, false);
+        if (!inProgress(saved)) return show(saved, false);
         stage.textContent = status(saved);
         return true;
       });
