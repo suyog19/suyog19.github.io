@@ -121,6 +121,27 @@
     return new Date(row.created_at).toLocaleString();
   }
 
+  const progress = {
+    request_saved: 'Request saved',
+    pending: 'Awaiting a recorded outcome',
+    unresolved: 'The last operation needs checking',
+    understood: 'Ready for your review',
+    partially_understood: 'Some details need clarification',
+    clarification_required: 'Waiting for your answer',
+    confirmed: 'Requirement confirmed. Planning is unavailable.',
+    plan_adopted: 'Plan prepared. Research has not started.',
+    review_required: 'Plan waiting for review',
+    unsupported: 'Outside available coverage',
+    partial: 'Only part of your request could be planned',
+    non_success: 'A reviewed plan is unavailable',
+    draft: 'Plan awaiting adoption',
+    reuse: 'A previous plan was identified',
+  };
+
+  function status(row) {
+    return progress[row.status || 'request_saved'] || 'Open to check progress';
+  }
+
   function refresh() {
     history.textContent = 'Loading investigations...';
     const current = navigation;
@@ -133,7 +154,7 @@
       for (const row of data.investigations) {
         const link = node('a', '');
         link.href = '#investigation/' + row.investigation_id;
-        link.append(node('strong', row.expression), node('small', scope(row) + ' | Request saved'), node('time', when(row)));
+        link.append(node('strong', row.expression), node('small', scope(row) + ' | ' + status(row)), node('time', when(row)));
         history.append(link);
       }
     }, () => {
@@ -147,9 +168,100 @@
     heading.scrollIntoView({ block: 'start', behavior: 'instant' });
   }
 
+  // Use the same command receipt after a lost reply. Navigation invalidates
+  // the callback so another record can never receive this turn.
+  function conversation(record, row) {
+    const turns = row.turns || [];
+    const latest = turns.at(-1);
+    const current = navigation;
+    const actions = node('div', '');
+    const message = node('p', '');
+    message.setAttribute('role', 'status');
+    const commands = new Map();
+
+    function send(action, data) {
+      const signature = JSON.stringify([action, data]);
+      if (!commands.has(signature)) commands.set(signature, crypto.randomUUID());
+      const controls = actions.querySelectorAll('button,textarea');
+      const trigger = document.activeElement;
+      controls.forEach(control => { control.disabled = true; });
+      message.textContent = action === 'confirm' ? 'Recording your confirmation...' : 'Interpreting your request...';
+      call(collection, result => {
+        if (navigation !== current) return;
+        show(result);
+      }, error => {
+        if (navigation !== current) return;
+        controls.forEach(control => { control.disabled = false; });
+        if (document.activeElement === document.body && actions.contains(trigger)) trigger.focus();
+        message.textContent = error.status === 409 ?
+          'This investigation changed. Reopen it to review the saved version.' :
+          'Companion is unavailable. Your request is saved. Reopen it to check progress.';
+      }, { method: 'POST', body: JSON.stringify({
+        ...data, action, investigation_id: row.investigation_id, operation: commands.get(signature),
+      }) });
+    }
+
+    for (const turn of turns) {
+      if (turn !== turns[0]) record.append(node('strong', 'You'), node('p', turn.expression));
+      record.append(node('h3', turn.confirmed ? 'Confirmed requirement' : 'What Companion understood'));
+      const list = node('ul', '');
+      for (const need of turn.needs) {
+        const item = node('li', need.statement);
+        if (need.origin === 'essential_implied') item.append(node('small', 'Inferred from your request'));
+        if (need.readiness === 'blocked') item.append(node('small', 'Needs clarification'));
+        if (need.timing === 'ongoing') item.append(node('small', 'Ongoing'));
+        if (need.priority === 'optional') item.append(node('small', 'Optional'));
+        list.append(item);
+      }
+      for (const subject of turn.subjects) record.append(node('strong', subject));
+      for (const relation of turn.relationships) record.append(node('small', relation));
+      record.append(list);
+      for (const fact of turn.facts) record.append(node('small', 'Context: ' + fact));
+      for (const preference of turn.preferences) record.append(node('small', 'Preference: ' + preference));
+      for (const unknown of turn.unknowns) record.append(node('small', 'Uncertain: ' + unknown));
+      for (const exclusion of turn.exclusions) record.append(node('small', 'Excluded: ' + exclusion));
+      if (turn.question) record.append(node('p', turn.question));
+    }
+
+    if (latest) {
+      record.append(node('strong', 'Available coverage'), node('p', row.coverage));
+    }
+    for (const gap of row.limitations || []) record.append(node('small', 'Outside coverage: ' + gap));
+    if (!row.status || row.status === 'request_saved') {
+      const start = node('button', 'Understand my request');
+      start.type = 'button';
+      start.onclick = () => send('understand', {});
+      actions.append(start);
+    } else if (latest && !['pending', 'unresolved'].includes(row.status)) {
+      const label = node('label', latest.question ? 'Your answer' : 'Refine your request');
+      const text = node('textarea', '');
+      label.htmlFor = text.id = 'refinement';
+      text.rows = 3;
+      const submit = node('button', latest.question ? 'Send answer' : 'Update requirement');
+      submit.type = 'button';
+      submit.onclick = () => send('turns', { parent: latest.turn, text: text.value });
+      actions.append(label, text, submit);
+      if (row.status === 'understood' && !latest.confirmed) {
+        const confirm = node('button', 'Confirm requirement and scope');
+        confirm.type = 'button';
+        confirm.onclick = () => {
+          if (text.value) {
+            message.textContent = 'Send your edits or clear them before confirming the displayed scope.';
+            text.focus();
+            return;
+          }
+          send('confirm', { parent: latest.turn, scope: row.scope });
+        };
+        actions.append(confirm);
+      }
+    }
+    record.append(actions, message);
+  }
+
   function show(row) {
+    update.textContent = '';
     const record = byId('record');
-    record.replaceChildren(node('strong', 'Request saved'), node('p', row.expression));
+    record.replaceChildren(node('strong', status(row)), node('p', row.expression));
     const fields = node('dl', '');
     const metadata = [
       ['Technology', scope(row)],
@@ -161,6 +273,7 @@
     if (row.context) metadata.push(['Context', row.context]);
     for (const [name, value] of metadata) fields.append(node('dt', name), node('dd', value));
     record.append(fields);
+    conversation(record, row);
     focusHeading(byId('detail'));
   }
 
