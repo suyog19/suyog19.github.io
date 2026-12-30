@@ -83,3 +83,10 @@
 #admin-ptc-panel button { white-space: normal; }
 #admin-ptc-panel .ptc-card:focus-within { border-color: var(--ptc-accent); }
 #admin-products[hidden] { display: none; }
+
+/* A financial decision uses the existing Operations surface and an explicit review. */
+#admin-ptc-panel .ptc-authority { border-left: .3rem solid var(--ptc-accent); }
+#admin-ptc-panel .ptc-budget-state { font-weight: 650; }
+#admin-ptc-panel .ptc-summary .ptc-measure { min-width: 0; }
+#admin-ptc-panel .ptc-review h4 { margin: 0 0 .75rem; font-size: 1.12rem; }
+#admin-ptc-panel .ptc-grid[hidden] { display: none; }
