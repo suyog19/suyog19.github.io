@@ -64,3 +64,13 @@
 @media (max-width: 760px) {
   .workspace #today { grid-template-columns: minmax(0, 1fr); }
 }
+
+.workspace #record { overflow-wrap: anywhere; }
+.workspace #record :is(li, small) { white-space: pre-wrap; }
+.workspace #record button { margin: .75rem .75rem .75rem 0; white-space: normal; max-width: 100%; }
+.workspace #record [role=status]:empty { margin: 0; }
+
+.workspace #record button { min-height: 44px; padding: .65rem 1rem; font: inherit; cursor: pointer; }
+.workspace #record :is(button,textarea):focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.workspace #record :is(button,textarea) { scroll-margin-top: 9rem; }
+.workspace #record small { font-size: 1rem; }

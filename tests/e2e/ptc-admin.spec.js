@@ -107,3 +107,74 @@ test('An administrator finds a subject after the first directory page', async ({
   await expect(page.locator('#ptc-content h3').last()).toContainText('later-subject');
   expect(calls).toEqual([null, cursor]);
 });
+
+test('Protected model dispatch follows the saved Admin revision', async ({ page, baseURL }) => {
+  let update;
+  await open(page, baseURL, route => {
+    const request = route.request();
+    if (request.method() === 'POST') update = request.postDataJSON();
+    if (request.url().endsWith('/access')) return route.fulfill({ json: { decisions: [] } });
+    return route.fulfill({ json: {
+      revision: update ? 4 : 3, reasons: ['maintenance'], development: {},
+      settings: { resources: {}, tariff: {}, companion_dispatch: Boolean(update) },
+    } });
+  });
+  await page.getByRole('button', { name: 'Policies', exact: true }).click();
+  const toggle = page.locator('input[name="companion_dispatch"]');
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(() => update?.value.companion_dispatch).toBe(true);
+  expect(update.expected).toBe(3);
+  await expect(toggle).toBeChecked();
+});
+
+test('The founder reviews stage, headroom and obligations before an explicit budget decision', async ({ page, baseURL }) => {
+  const received = [];
+  const budget = {
+    stage: 'DEV', state: 'Awaiting approval', currency: 'USD', dispatch: true, stopped: false,
+    broker: 'Resolved locally', funding: 'Verified', expected: 'a'.repeat(64),
+    roles: ['companion', 'review'].map(role => ({ role, model: 'sample-model', provider: 'test_provider', effort: 'medium', enabled: true })),
+    calls: { companion: 5, review: 4 }, qualification: 'controlled', audience: 'Named customers only',
+    runs_left: 2, capacity: 0, model_funds: 90000000, fee_funds: 180000,
+    global_limit: 100000000, owner_limit: 100000000, task_limit: 42595920, role_limit: 23664400,
+    maximum: 100000000, task: 42595920, gross: 42685920, fee_room: 180000, booking_fee: 90000, unassigned: 100000000,
+    approved: 0, committed: 0, remaining: 0, can_manage: true, until: '2026-12-31T10:00:00Z', expires: '2026-12-31T10:00:00Z',
+    history: [], pending: 0, uncertain: 0, held: 0, metered: null, reconciled: 0,
+  };
+  await open(page, baseURL, route => {
+    const req = route.request();
+    if (!req.url().endsWith('/budget')) return route.fulfill({ json: { decisions: [], tables: {} } });
+    if (req.method() === 'GET') return route.fulfill({ json: budget });
+    received.push(req.postDataJSON());
+    if (received.length === 1) return route.fulfill({ status: 409, json: {} });
+    budget.approved = req.postDataJSON().amount_micros;
+    budget.remaining = budget.approved;
+    budget.state = 'Active';
+    budget.can_manage = false;
+    return route.fulfill({ json: { revision: 1 } });
+  });
+  await page.locator('#ptc-modules').getByRole('button', { name: 'Operations', exact: true }).click();
+  await page.getByRole('button', { name: 'Budget authority' }).click();
+  const panel = page.locator('#ptc-content');
+  await expect(panel).toContainText('Awaiting approval');
+  await expect(panel).toContainText('Unverified');
+  await expect(panel).toContainText('USD 0.00');
+  const edit = page.getByLabel('Total budget in USD');
+  await edit.fill('42.685920');
+  const review = page.getByRole('button', { name: 'Review budget' });
+  await review.click();
+  await expect(panel).toContainText('Authorize USD 42.68592 in DEV?');
+  await expect(panel).toContainText('Protected broker: Resolved locally');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  expect(received).toHaveLength(0);
+  await review.click();
+  await page.getByRole('button', { name: 'Approve standing budget' }).click();
+  await page.getByRole('button', { name: 'Refresh budget' }).click();
+  await edit.fill('42.685920');
+  await review.click();
+  await page.getByRole('button', { name: 'Approve standing budget' }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(panel).toContainText('Read only');
+  expect(received).toEqual(Array(2).fill({ action: 'approve', amount_micros: 42685920, until: budget.expires, expected: budget.expected }));
+});
