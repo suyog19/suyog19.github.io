@@ -30,7 +30,11 @@ async function platform(page) {
     if (path === '/ptc/investigations') {
       return route.fulfill({ json: { investigations: state.history || [] } });
     }
-    if (path === '/ptc/investigations/previous') return route.fulfill({ json: state.history[0] });
+    if (path.startsWith('/ptc/investigations/')) {
+      const id = path.split('/').at(-1);
+      const row = state.history.find(item => item.investigation_id === id);
+      return row ? route.fulfill({ json: state.details?.[id] || row }) : route.fulfill({ status: 404, json: {} });
+    }
     expect(path).toBe('/ptc/session');
     return route.fulfill({ status: state.status, json: state.status === 200 ? { access: 'customer' } : {} });
   });
@@ -276,7 +280,7 @@ for (const width of [390, 1440]) {
     const panel = page.locator('.outcome');
     await expect(panel).toContainText('parts of your question remain open');
     await expect(panel).toContainText('Upstream only.');
-    const details = panel.locator('summary').first();
+    const details = panel.locator('.finding summary').first();
     await details.focus();
     await page.keyboard.press('Enter');
     await expect(panel.getByText('Counterevidence', { exact:true })).toBeVisible();
@@ -323,7 +327,11 @@ for (const width of [390, 1440]) {
     await page.reload();
     await expect(panel).toContainText('Unresolved');
     await expect(panel.locator('.finding')).toHaveCount(0);
-    await panel.getByText('What still needs checking (1)').click();
+    const gaps = panel.getByText('What still needs checking (1)');
+    await expect(panel.getByText('Distributor policy')).toBeVisible();
+    await gaps.click();
+    await expect(panel.getByText('Distributor policy')).toBeHidden();
+    await gaps.click();
     await expect(panel).toContainText('Distributor policy');
     row.outcome = { availability: 'withheld' };
     await page.reload();
@@ -334,5 +342,124 @@ for (const width of [390, 1440]) {
     await page.reload();
     await expect(page.locator('#record')).toContainText('Could not display this edition');
     expect(posts).toHaveLength(2);
+  });
+}
+
+for (const width of [320, 390, 768, 1440]) {
+  test('Today opens the selected decision in one action at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const state = await platform(page);
+    state.choices = [{ id: 'python', name: 'Python', version: '3.12', implementation: 'CPython' }];
+    state.history = [
+      ['progress', 'investigating', 'Which tools can read our existing project files?'],
+      ['open', 'partial', 'Should we start planning an upgrade for security support?'],
+      ['complete', 'full', 'When does upstream maintenance end?'],
+      ['paused', 'clarification', 'Does this apply to the package we installed?'],
+      ['missing', 'unavailable', 'Can we still check the saved advisory?'],
+    ].map(([investigation_id, research, expression], index) => ({
+      investigation_id, research, expression, status: 'plan_adopted', relationships: [],
+      technology: 'Python', version: '3.12', catalogue_revision: 1,
+      created_at: '2026-12-2' + (9 - index) + 'T00:00:00Z',
+    }));
+    const partial = savedOutcome();
+    partial.checks = ['The evidence does not yet support a conclusion covering the entire request.'];
+    partial.clarification = ['Which distribution do you use?'];
+    const complete = savedOutcome();
+    complete.coverage = 'full';
+    complete.answer = 'Upstream maintenance ends in October 2028 for the release you selected.';
+    complete.assumptions = ['You use the upstream release.'];
+    complete.questions[0] = { objective: ['When does upstream maintenance end?'], coverage: 'supported', gaps: [], claims: [0] };
+    complete.findings[0].statement = 'The upstream calendar lists October 2028.';
+    state.details = {
+      open: { ...state.history[1], outcome: partial },
+      complete: {
+        ...state.history[2], outcome: complete, coverage: 'Lifecycle only',
+        turns: [{ turn: 'original', confirmed: true, needs: [], subjects: [], relationships: [],
+          facts: [], preferences: [], unknowns: [], exclusions: [] }],
+      },
+    };
+    await page.goto('/ptc/app/');
+    await login(page);
+    const links = page.locator('#history a');
+    await expect(links).toHaveCount(5);
+    const target = links.filter({ hasText: 'Should we start' });
+    const panel = page.locator('#record > .outcome');
+    const capture = async name => {
+      if (process.env.PTC_CAPTURES) {
+        await page.screenshot({ path: process.env.PTC_CAPTURES + '/' + width + '-' + name + '.png' });
+      }
+    };
+    const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await capture('today');
+    await fits();
+    await expect(target).toBeInViewport();
+    await expect(links.nth(0)).toContainText('in progress');
+    await expect(target).toContainText('Open questions remain');
+    await expect(links.nth(2)).toContainText('Research complete');
+    await expect(links.nth(3)).toContainText('needs clarification');
+    await expect(links.nth(4)).toContainText('could not be verified');
+    await target.press('Enter');
+    await expect(page).toHaveURL(/#investigation\/open$/);
+    await expect(panel).toContainText(partial.checks[0]);
+    await expect(panel.getByRole('heading', { name: 'What remains unanswered' })).toBeVisible();
+    await expect(panel.getByText(partial.clarification[0])).toBeVisible();
+    await expect(panel.locator('.topic')).toBeVisible();
+    await expect(panel.getByText('Distributor policy')).toBeVisible();
+    await expect(panel).toContainText('Upstream only.');
+    await expect(panel.locator('.topic')).toBeInViewport();
+    await capture('partial');
+    await fits();
+    await panel.getByText('Sources and dates', { exact: true }).click();
+    await expect(panel.locator('a')).toHaveAttribute('href', 'https://example.org/lifecycle');
+    await expect(panel.getByText('Counterevidence', { exact: true })).toBeVisible();
+    await panel.locator('.finding').scrollIntoViewIfNeeded();
+    await capture('evidence');
+    await fits();
+    await page.reload();
+    await expect(panel).toContainText(partial.checks[0]);
+    await page.getByText('Back to Today').click();
+    await expect(page.locator('#history-title')).toBeFocused();
+    const filter = page.getByLabel('Show investigations');
+    await filter.selectOption({ label: 'Needs attention' });
+    await expect(page.locator('#history a:visible')).toHaveText([/Does this apply/]);
+    await filter.selectOption({ label: 'Unavailable research' });
+    await expect(page.locator('#history a:visible')).toHaveText([/could not be verified/]);
+    await filter.selectOption({ label: 'Partial research' });
+    await expect(page.locator('#history a:visible')).toHaveText([/Open questions remain/]);
+    await filter.selectOption({ label: 'In progress' });
+    await expect(page.locator('#history a:visible')).toHaveText([/Which tools/]);
+    await page.locator('#history a:visible').focus();
+    state.history[0].research = 'full';
+    await expect(page.locator('#no-matches')).toBeVisible();
+    await expect(filter).toBeFocused();
+    await filter.selectOption({ label: 'Complete research' });
+    await expect(page.locator('#history a:visible')).toHaveCount(2);
+    await page.locator('#history a:visible').filter({ hasText: complete.questions[0].objective[0] }).click();
+    await expect(panel.getByText(complete.answer)).toBeVisible();
+    await expect(panel.getByText(complete.assumptions[0])).toBeVisible();
+    await capture('full');
+    state.details.complete.outcome = {
+      ...savedOutcome(), answer: 'If you use upstream packages, check their calendar before deciding.',
+      risks: ['Vendor schedules can differ.'],
+      checks: ['Check whether the installed build receives security fixes.'],
+    };
+    await page.reload();
+    await expect(panel.getByText(state.details.complete.outcome.answer)).toBeVisible();
+    await expect(panel.getByText('Vendor schedules can differ.')).toBeVisible();
+    await expect(panel.getByRole('heading', { name: 'What remains unanswered' })).toBeVisible();
+    await expect(panel.locator('li').filter({ hasText: state.details.complete.outcome.checks[0] })).toBeVisible();
+    await expect(page.locator('#record > [role=status]')).toContainText('Open questions remain');
+    await capture('conditional');
+    await fits();
+    state.details.complete.outcome = { availability: 'withheld' };
+    await page.reload();
+    await expect(panel).toContainText('cannot currently be displayed');
+    await expect(page.locator('body')).not.toContainText(complete.answer);
+    await expect(page.getByRole('button', { name: 'Refine this request' })).toBeVisible();
+    await expect(page.locator('#record')).not.toContainText('Open Sources and dates');
+    await capture('withheld');
+    await page.getByText('Back to Today').click();
+    await page.getByRole('button', { name: 'New request' }).click();
+    await expect(page.locator('#intake h2')).toBeFocused();
   });
 }

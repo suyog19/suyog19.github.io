@@ -8,6 +8,7 @@
   const choice = byId('choice');
   const save = byId('save');
   const history = byId('history');
+  const filter = byId('history-filter');
   const feedback = byId('feedback');
   const update = byId('update');
   const collection = '/ptc/investigations';
@@ -43,6 +44,9 @@
     selected = null;
     choice.replaceChildren();
     history.replaceChildren();
+    filter.value = 'all';
+    filter.hidden = true;
+    byId('no-matches').hidden = true;
     byId('record').replaceChildren();
     for (const id of ['account', 'update', 'feedback', 'scope']) byId(id).textContent = '';
   }
@@ -171,15 +175,42 @@
 
   function status(row) {
     if (row.outcome?.availability === 'limited') return 'Partial view. Some evidence is unavailable.';
-    if (row.outcome?.availability === 'available' && row.research === 'full') return 'Research complete. Findings available.';
+    if (row.outcome?.availability === 'available' && row.outcome.coverage === 'full') return 'Research complete. Findings available.';
     if (row.outcome && ['withheld', 'unavailable'].includes(row.outcome.availability)) return 'Research saved. Findings unavailable.';
+    if (row.outcome?.availability === 'available' && research.has(row.outcome.coverage)) return research.get(row.outcome.coverage);
     if (row.status === 'plan_adopted' && research.has(row.research)) return research.get(row.research);
     return progress[row.status || 'request_saved'] || 'Open to check progress';
+  }
+
+  // The list reports research progress. Opening an edition checks current
+  // disclosure rights. Never preload private answers just to classify links.
+  function group(row) {
+    if (inProgress(row)) return 'ongoing';
+    if (row.status === 'plan_adopted') {
+      if (row.research === 'full') return 'complete';
+      if (['partial', 'unresolved'].includes(row.research)) return 'partial';
+      if (row.research === 'unavailable') return 'unavailable';
+      if (row.research !== 'clarification') return 'other';
+    }
+    if (['understood', 'clarification_required', 'partially_understood', 'confirmed', 'unresolved'].includes(row.status)
+      || row.research === 'clarification') return 'attention';
+    return 'other';
+  }
+
+  function filterHistory() {
+    for (const link of history.querySelectorAll('a')) {
+      const hide = filter.value !== 'all' && filter.value !== link.dataset.group;
+      // A background update can move a focused investigation out of the selection.
+      if (hide && document.activeElement === link) filter.focus();
+      link.hidden = hide;
+    }
+    byId('no-matches').hidden = !history.children.length || Boolean(history.querySelector('a:not([hidden])'));
   }
 
   function refresh() {
     clearTimeout(poll);
     history.textContent = 'Loading investigations...';
+    byId('no-matches').hidden = true;
     const current = navigation;
     call(collection, data => {
       if (current !== navigation) return;
@@ -187,22 +218,27 @@
       if (!data.investigations.length) {
         history.textContent = 'No investigations yet. Save a request to find it here later.';
       }
+      filter.hidden = !data.investigations.length;
       const tracking = [];
       for (const row of data.investigations) {
         const link = node('a', '');
         link.href = '#investigation/' + row.investigation_id;
-        link.append(node('strong', row.expression), node('small', scope(row) + ' | ' + status(row)), node('time', when(row)));
+        link.dataset.group = group(row);
+        link.append(node('strong', row.expression), node('small', status(row)), node('time', scope(row) + ' | ' + when(row)));
         history.append(link);
         if (inProgress(row)) tracking.push({ row, label: link.querySelector('small') });
       }
+      filterHistory();
       // Update text in place to preserve focus on a history link.
       if (tracking.length) watch(collection, result => {
         for (const item of tracking) {
           const saved = result.investigations.find(entry => entry.investigation_id === item.row.investigation_id);
           if (!saved) return refresh();
           item.row = saved;
-          item.label.textContent = scope(saved) + ' | ' + status(saved);
+          item.label.textContent = status(saved);
+          item.label.parentElement.dataset.group = group(saved);
         }
+        filterHistory();
         return tracking.some(item => inProgress(item.row));
       });
     }, () => {
@@ -487,12 +523,14 @@
       panel.append(node('p', 'Some evidence is unavailable for display. The findings below cover only part of your request.'));
     }
     if (outcome.answer) panel.append(node('p', outcome.answer));
+    // Checks can include an unserved customer request in its original wording.
+    points(panel, 'What remains unanswered', outcome.checks);
     if (outcome.checked_at) panel.append(node('small', 'Research concluded ' + outcome.checked_at.slice(0, 10) + ' UTC. This is a saved assessment.'));
     if (partial && !outcome.answer && !outcome.checks.length) panel.append(node('strong', 'Some parts of your question remain open.'));
     points(panel, 'Assumptions', outcome.assumptions);
     points(panel, 'Other interpretations', outcome.alternatives);
     points(panel, 'Risks', outcome.risks);
-    for (const check of outcome.checks) panel.append(node('p', check));
+    points(panel, 'Questions for you', outcome.clarification);
     const entries = Object.entries(outcome.findings);
     const numbers = new Map(entries.map(([key], i) => [key, i + 1]));
     const topics = node('div', '');
@@ -505,6 +543,7 @@
       item.append(node('strong', coverage[topic.coverage]), node('p', topic.objective.join(' ')));
       if (topic.gaps.length) {
         const open = node('details', '');
+        open.open = true;
         open.append(node('summary', 'What still needs checking (' + topic.gaps.length + ')'));
         points(open, '', topic.gaps);
         item.append(open);
@@ -547,12 +586,9 @@
       if (claim.supporting.length || claim.opposing.length) card.append(evidence(claim, outcome.citations));
       claims.append(card);
     }
-    if (outcome.answer) panel.append(topics, claims);
-    else {
-      const first = claims.firstElementChild;
-      if (first) panel.append(first);
-      panel.append(topics, claims);
-    }
+    // A standalone fact can appear to answer a decision the checks left
+    // open. Show the actual scope and gaps before any individual findings.
+    panel.append(topics, claims);
     points(panel, 'Outside this investigation', outcome.exclusions);
     const dates = Object.values(outcome.citations);
     if (new Set(dates.map(item => item.observed_at)).size > 1) {
@@ -581,7 +617,6 @@
       timeline.append(table);
       panel.append(timeline);
     }
-    points(panel, 'Questions for you', outcome.clarification);
     const history = node('details', '');
     history.append(node('summary', 'Research history and scope'));
     const list = node('ol', '');
@@ -651,7 +686,7 @@
           context.querySelector('#refinement').focus();
         };
         // Keep the existing command and confirmation controls on the adopted thread.
-        record.append(node('small', 'Open Sources and dates to check a finding. Changing the question needs a new scope review.'), follow);
+        record.append(node('small', 'Changing the question needs a new scope review.'), follow);
       }
     } else {
       record.append(fields);
@@ -691,7 +726,7 @@
     if (!detail) {
       if (!pending && !form.elements.expression.disabled) loadChoices();
       refresh();
-      if (location.hash) focusHeading(form);
+      if (location.hash) focusHeading(byId('today'));
       return;
     }
     if (saved) return show(saved);
@@ -757,6 +792,8 @@
 
   byId('reload').addEventListener('click', loadChoices);
   byId('refresh').addEventListener('click', refresh);
+  byId('new-request').addEventListener('click', () => focusHeading(form));
+  filter.addEventListener('change', filterHistory);
   choice.addEventListener('change', explain);
   window.addEventListener('hashchange', () => navigate());
   window.ptcWorkspace = {

@@ -50,6 +50,23 @@
       <nav aria-label="Workspace"><a href="#today">Today</a> <span id="account"></span></nav>
       <p id="update" role="status"></p>
       <div id="today">
+        <aside aria-labelledby="history-title">
+          <div class="history-heading">
+            <h2 id="history-title" tabindex="-1">Investigations</h2>
+            <button type="button" id="new-request">New request</button>
+          </div>
+          <select id="history-filter" aria-label="Show investigations" hidden>
+            <option value="all">All investigations</option>
+            <option value="attention">Needs attention</option>
+            <option value="ongoing">In progress</option>
+            <option value="complete">Complete research</option>
+            <option value="partial">Partial research</option>
+            <option value="unavailable">Unavailable research</option>
+          </select>
+          <p id="no-matches" role="status" hidden>No matches. Choose All investigations to see your history.</p>
+          <div id="history" aria-live="polite"></div>
+          <button type="button" class="btn btn-secondary" id="refresh">Refresh history</button>
+        </aside>
         <form id="intake" autocomplete="off">
           <h2 tabindex="-1">Tell Companion</h2>
           <label for="expression">What would you like to investigate?</label>
@@ -70,11 +87,6 @@
           <button id="save" class="btn btn-learning" disabled>Save request</button>
           <p id="feedback" role="status"></p>
         </form>
-        <aside aria-labelledby="history-title">
-          <h2 id="history-title">Investigations</h2>
-          <div id="history" aria-live="polite"></div>
-          <button type="button" class="btn btn-secondary" id="refresh">Refresh history</button>
-        </aside>
       </div>
       <article id="detail" hidden>
         <h2 tabindex="-1">Investigation</h2>
