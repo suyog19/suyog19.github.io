@@ -150,8 +150,6 @@
     reuse: 'A previous plan was identified',
   };
 
-  // Use only the fixed progress vocabulary. A reviewed internal result has
-  // no customer-facing findings or delivery action in this increment.
   const research = new Map([
     ['investigating', 'Research is in progress. You can return later.'],
     ['assessing', 'Checking the findings against your request.'],
@@ -160,9 +158,10 @@
     ['reconciliation', 'Research is paused while an earlier operation is checked.'],
     ['clarification', 'Research needs clarification. Review your request before updating it.'],
     ['stopped', 'Research stopped before completion. Your saved request is available here.'],
-    ['full', 'Research complete. Findings are saved privately.'],
+    ['full', 'Research complete. Open to check the findings.'],
     ['partial', 'Research is partially complete. Open questions remain.'],
     ['unresolved', 'Research ended with unresolved questions.'],
+    ['unavailable', 'The saved research version could not be verified. Your request remains available.'],
   ]);
 
   function inProgress(row) {
@@ -171,6 +170,9 @@
   }
 
   function status(row) {
+    if (row.outcome?.availability === 'limited') return 'Partial view. Some evidence is unavailable.';
+    if (row.outcome?.availability === 'available' && row.research === 'full') return 'Research complete. Findings available.';
+    if (row.outcome && ['withheld', 'unavailable'].includes(row.outcome.availability)) return 'Research saved. Findings unavailable.';
     if (row.status === 'plan_adopted' && research.has(row.research)) return research.get(row.research);
     return progress[row.status || 'request_saved'] || 'Open to check progress';
   }
@@ -357,6 +359,251 @@
     next();
   }
 
+  // Only application-owned components are mounted. Source text is inert even
+  // when it resembles HTML, a command or a protocol handler.
+  function evidenceLink(source) {
+    const label = source.title;
+    try {
+      const url = new URL(source.url);
+      if (url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash) {
+        const link = node('a', label + ' | ' + url.hostname);
+        link.href = url.href;
+        link.referrerPolicy = 'no-referrer';
+        link.rel = 'noopener noreferrer';
+        link.target = '_blank';
+        return link;
+      }
+    } catch {
+      // Bibliographic text still identifies an edition without a usable URL.
+    }
+    return node('span', label);
+  }
+
+  function evidence(claim, sources) {
+    const drawer = node('details', '');
+    drawer.append(node('summary', 'Sources and dates'));
+    for (const [label, keys] of [['Supports', claim.supporting], ['Counterevidence', claim.opposing]]) {
+      if (!keys.length) continue;
+      drawer.append(node('strong', label));
+      const list = node('ul', '');
+      const seen = new Set();
+      for (const key of keys) {
+        const source = sources[key];
+        const signature = JSON.stringify(source);
+        if (seen.has(signature)) continue;
+        seen.add(signature);
+        const item = node('li', '');
+        item.append(evidenceLink(source));
+        const types = { official: 'Official', independent: 'Independent', practitioner: 'Practitioner', media: 'Media' };
+        const meta = [Object.hasOwn(types, source.family) && types[source.family],
+          source.edition && !source.edition.startsWith('sha256:') && source.edition];
+        if (source.published_at) meta.push('Published ' + source.published_at.slice(0, 10));
+        meta.push('Checked ' + source.observed_at.slice(0, 10) + ' UTC');
+        item.append(node('small', meta.filter(Boolean).join(' | ')));
+        for (const limit of source.limitations) {
+          item.append(node('small', limit === 'possibly_truncated' ? 'Only part of this source may have been available.' : limit));
+        }
+        list.append(item);
+      }
+      drawer.append(list);
+    }
+    return drawer;
+  }
+
+  function points(parent, title, entries) {
+    if (!entries.length) return;
+    if (title) parent.append(node('h4', title));
+    const list = node('ul', '');
+    for (const entry of entries) list.append(node('li', entry));
+    parent.append(list);
+  }
+
+  function reactions(panel, row) {
+    const result = row.outcome;
+    const controls = node('div', '');
+    const notice = node('small', '');
+    notice.setAttribute('role', 'status');
+    const current = navigation;
+    controls.className = 'private-feedback';
+    controls.append(node('strong', 'Did this help?'));
+    for (const [key, label] of [['helpful', 'Yes'], ['unclear', 'Still unclear'], [null, 'Undo']]) {
+      const button = node('button', label);
+      button.type = 'button';
+      button.dataset.vote = key || '';
+      button.onclick = () => {
+        const buttons = controls.querySelectorAll('button');
+        for (const item of buttons) item.disabled = true;
+        const data = { action: 'feedback', investigation_id: row.investigation_id,
+          edition: result.edition, operation: crypto.randomUUID(), reaction: key };
+        call(collection, saved => {
+          if (current !== navigation || !panel.isConnected) return;
+          // A new release or a rights change invalidates the mounted projection.
+          if (JSON.stringify({ ...saved.outcome, reaction: result.reaction }) !== JSON.stringify(result)) {
+            show(saved);
+            return;
+          }
+          result.reaction = saved.outcome.reaction;
+          reflect();
+          notice.textContent = result.reaction ? 'Feedback saved.' : 'Feedback removed.';
+          if (!key) buttons[0].focus();
+        }, error => {
+          if (current !== navigation || !panel.isConnected) return;
+          if ([401, 403, 404, 409].includes(error.status)) {
+            panel.replaceChildren(node('p', 'Reopen the investigation to check access to this version.'));
+            return;
+          }
+          reflect();
+          notice.textContent = 'Could not confirm feedback. Reopen to check your choice.';
+        }, { method: 'POST', body: JSON.stringify(data) });
+      };
+      controls.append(button);
+    }
+    function reflect() {
+      for (const b of controls.querySelectorAll('button')) {
+        b.disabled = false;
+        if (b.dataset.vote) b.setAttribute('aria-pressed', String(b.dataset.vote === result.reaction));
+        else b.hidden = !result.reaction;
+      }
+    }
+    reflect();
+    panel.append(controls, notice);
+  }
+
+  function findingsPanel(row, prefix = 'current') {
+    const outcome = row.outcome;
+    const panel = node('section', '');
+    panel.className = 'outcome';
+    if (!['available', 'limited'].includes(outcome.availability)) {
+      panel.append(node('p', outcome.availability === 'withheld' ?
+        'The evidence cannot currently be displayed. Your saved request is still available.' :
+        'The saved findings are unavailable. Reopen this investigation to check again.'));
+      return panel;
+    }
+    const labels = { fact: 'Finding', inference: 'Interpretation', conditional_advice: 'Conditional guidance' };
+    if (!['full', 'partial', 'unresolved'].includes(outcome.coverage)) throw new TypeError('Unknown coverage');
+    const partial = outcome.coverage !== 'full' || outcome.availability === 'limited';
+    panel.append(node('h3', partial ? 'What the evidence supports so far' : 'What we found'));
+    if (outcome.availability === 'limited') {
+      panel.append(node('p', 'Some evidence is unavailable for display. The findings below cover only part of your request.'));
+    }
+    if (outcome.answer) panel.append(node('p', outcome.answer));
+    if (outcome.checked_at) panel.append(node('small', 'Research concluded ' + outcome.checked_at.slice(0, 10) + ' UTC. This is a saved assessment.'));
+    if (partial && !outcome.answer && !outcome.checks.length) panel.append(node('strong', 'Some parts of your question remain open.'));
+    points(panel, 'Assumptions', outcome.assumptions);
+    points(panel, 'Other interpretations', outcome.alternatives);
+    points(panel, 'Risks', outcome.risks);
+    for (const check of outcome.checks) panel.append(node('p', check));
+    const entries = Object.entries(outcome.findings);
+    const numbers = new Map(entries.map(([key], i) => [key, i + 1]));
+    const topics = node('div', '');
+    const coverage = { supported: 'Supported', restricted: 'Some evidence withheld',
+      unresolved: 'Unresolved', partial: 'Partly answered' };
+    for (const topic of outcome.questions) {
+      const item = node('div', '');
+      item.className = 'topic';
+      if (!Object.hasOwn(coverage, topic.coverage)) throw new TypeError('Unrecognized coverage');
+      item.append(node('strong', coverage[topic.coverage]), node('p', topic.objective.join(' ')));
+      if (topic.gaps.length) {
+        const open = node('details', '');
+        open.append(node('summary', 'What still needs checking (' + topic.gaps.length + ')'));
+        points(open, '', topic.gaps);
+        item.append(open);
+      }
+      if (topic.claims.length && entries.length > 1) {
+        const links = node('nav', '');
+        links.className = 'references';
+        links.setAttribute('aria-label', 'Findings for ' + topic.objective.join(' '));
+        for (const ref of topic.claims) {
+          const target = node('button', 'Finding ' + numbers.get(String(ref)));
+          target.type = 'button';
+          target.onclick = () => byId(prefix + '-finding-' + ref).focus();
+          links.append(target);
+        }
+        item.append(links);
+      }
+      topics.append(item);
+    }
+    const claims = node('div', '');
+    for (const [index, claim] of entries) {
+      if (!Object.hasOwn(labels, claim.kind)) throw new TypeError('Unknown finding');
+      const card = node('section', '');
+      card.className = 'finding';
+      card.id = prefix + '-finding-' + index;
+      card.tabIndex = -1;
+      card.append(node('strong', labels[claim.kind] + (entries.length > 1 ? ' ' + numbers.get(index) : '')), node('p', claim.statement));
+      points(card, '', claim.qualifications);
+      if (claim.premises.length) {
+        const premises = node('nav', '');
+        premises.append(node('small', 'Relies on'));
+        for (const k of claim.premises) {
+          const jump = node('button', 'Finding ' + numbers.get(String(k)));
+          jump.type = 'button';
+          jump.onclick = () => byId(prefix + '-finding-' + k).focus();
+          premises.append(jump);
+        }
+        card.append(premises);
+      }
+      if (claim.opposing.length) card.append(node('strong', 'Counterevidence is available under Sources and dates.'));
+      if (claim.supporting.length || claim.opposing.length) card.append(evidence(claim, outcome.citations));
+      claims.append(card);
+    }
+    if (outcome.answer) panel.append(topics, claims);
+    else {
+      const first = claims.firstElementChild;
+      if (first) panel.append(first);
+      panel.append(topics, claims);
+    }
+    points(panel, 'Outside this investigation', outcome.exclusions);
+    const dates = Object.values(outcome.citations);
+    if (new Set(dates.map(item => item.observed_at)).size > 1) {
+      const timeline = node('details', '');
+      timeline.append(node('summary', 'When was each source checked?'));
+      const table = node('table', '');
+      table.append(node('caption', 'Evidence in order of inspection'));
+      const header = node('tr', '');
+      for (const title of ['Checked (UTC)', 'Source']) {
+        const th = node('th', title);
+        th.scope = 'col';
+        header.append(th);
+      }
+      table.append(header);
+      const ordered = new Map();
+      for (const source of dates) ordered.set(JSON.stringify(source), source);
+      for (const source of [...ordered.values()].sort((a, b) => Date.parse(a.observed_at) - Date.parse(b.observed_at))) {
+        const line = node('tr', '');
+        const moment = node('time', new Date(source.observed_at).toISOString().slice(0, 16).replace('T', ' '));
+        moment.dateTime = source.observed_at;
+        const cell = node('td', '');
+        cell.append(moment);
+        line.append(cell, node('td', source.title));
+        table.append(line);
+      }
+      timeline.append(table);
+      panel.append(timeline);
+    }
+    points(panel, 'Questions for you', outcome.clarification);
+    const history = node('details', '');
+    history.append(node('summary', 'Research history and scope'));
+    const list = node('ol', '');
+    for (const prior of outcome.history) {
+      const saved = prior.created_at ? ' | saved ' + prior.created_at + ' UTC' : ' | earlier private assessment';
+      list.append(node('li', 'Earlier result ' + prior.revision + ' | superseded' + saved));
+    }
+    list.append(node('li', (prefix === 'current' ? 'Current result ' : 'Result for prior scope ') + outcome.revision +
+      (outcome.checked_at ? ' | research concluded ' + outcome.checked_at.slice(0, 10) + ' UTC' : '')));
+    history.append(list);
+
+    panel.append(history);
+    if (prefix === 'current') {
+      const clarify = node('details', '');
+      clarify.append(node('summary', 'How can I check a finding?'),
+        node('p', 'Read the qualifications below each finding. Open Sources and dates to inspect the references and any counterevidence. The date checked records an earlier inspection.'));
+      panel.append(clarify);
+      reactions(panel, row);
+    }
+    return panel;
+  }
+
   function show(row, focus = true) {
     update.textContent = '';
     const record = byId('record');
@@ -367,6 +614,15 @@
     if (focus) record.replaceChildren(stage);
     while (stage.nextSibling) stage.nextSibling.remove();
     record.append(node('p', row.expression));
+    if (row.outcome) record.append(node('small', [scope(row), row.context].filter(Boolean).join(' | ')));
+    if (row.outcome) {
+      for (const turn of (row.turns || []).slice(1)) record.append(node('p', turn.expression));
+      const last = (row.turns || []).filter(turn => turn.confirmed).at(-1);
+      if (last) {
+        for (const fact of last.facts || []) record.append(node('small', fact));
+        for (const exclusion of last.exclusions || []) record.append(node('small', 'Excluded: ' + exclusion));
+      }
+    }
     const fields = node('dl', '');
     const metadata = [
       ['Technology', scope(row)],
@@ -377,8 +633,40 @@
     if (row.relationships.length) metadata.push(['Relationship', row.relationships.join(', ')]);
     if (row.context) metadata.push(['Context', row.context]);
     for (const [name, value] of metadata) fields.append(node('dt', name), node('dd', value));
-    record.append(fields);
-    conversation(record, row);
+    if (row.outcome) {
+      try {
+        record.append(findingsPanel(row));
+      } catch {
+        record.append(node('p', 'Could not display this edition. Reopen your saved investigation to try again.'));
+      }
+      const context = node('details', '');
+      context.append(node('summary', 'Original request and confirmed scope'), fields);
+      conversation(context, row);
+      record.append(context);
+      if (context.querySelector('#refinement')) {
+        const follow = node('button', 'Refine this request');
+        follow.type = 'button';
+        follow.onclick = () => {
+          context.open = true;
+          context.querySelector('#refinement').focus();
+        };
+        // Keep the existing command and confirmation controls on the adopted thread.
+        record.append(node('small', 'Open Sources and dates to check a finding. Changing the question needs a new scope review.'), follow);
+      }
+    } else {
+      record.append(fields);
+      conversation(record, row);
+    }
+    for (const [position, previous] of (row.earlier_outcomes || []).entries()) {
+      const earlier = node('details', '');
+      earlier.append(node('summary', 'Previous scope: ' + previous.expression));
+      try {
+        earlier.append(findingsPanel(previous, 'past-' + position));
+      } catch {
+        earlier.append(node('p', 'This earlier version cannot be displayed.'));
+      }
+      record.append(earlier);
+    }
     if (focus) focusHeading(byId('detail'));
     if (inProgress(row)) {
       watch(collection + '/' + encodeURIComponent(row.investigation_id), saved => {

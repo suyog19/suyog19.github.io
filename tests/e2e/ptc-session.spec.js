@@ -234,3 +234,105 @@ for (const width of [390, 1440]) {
     await expect(page.locator('body')).not.toContainText('Research complete');
   });
 }
+
+function savedOutcome() {
+  return {
+    availability: 'available', coverage: 'partial', checked_at: '2026-01-01T00:00:00Z',
+    answer: null, assumptions: [], risks: [], alternatives: [], checks: [], exclusions: [], clarification: [], history: [], revision: 3,
+    edition: 'fixture', reaction: null, questions: [
+      { objective: ['Is the distributor covered?'], coverage: 'partial', claims: [0], gaps: ['Distributor policy'] },
+    ],
+    findings: { 0: { statement: 'Support depends on packaging.', kind: 'fact', qualifications: ['Upstream only.'],
+      supporting: [0], opposing: [1], premises: [] } },
+    citations: {
+      0: { title: 'Lifecycle policy', url: 'https://example.org/lifecycle', observed_at: '2026-01-01T00:00:00Z', limitations: [] },
+      1: { title: '<img src=x onerror=alert(1)>', url: 'javascript:alert(1)', observed_at: '2025-02-01T00:00:00Z', limitations: [] },
+    },
+  };
+}
+
+for (const width of [390, 1440]) {
+  test('Reading a saved outcome with keyboard and source rights at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    const state = await platform(page);
+    const row = {
+      investigation_id: 'previous', technology: 'Example', version: '2', relationships: [],
+      created_at: '2026-12-29T00:00:00Z', expression: 'Should we upgrade?', catalogue_revision: 1,
+      status: 'plan_adopted', research: 'partial', outcome: savedOutcome(),
+    };
+    state.history = [row];
+    const posts = [];
+    await page.route('**/ptc/investigations', route => {
+      if (route.request().method() === 'GET') return route.fallback();
+      const command = route.request().postDataJSON();
+      expect(command.action).toBe('feedback');
+      posts.push(command);
+      row.outcome.reaction = command.reaction;
+      return route.fulfill({ json: row });
+    });
+    await page.goto('/ptc/app/');
+    await login(page);
+    await page.locator('#history a').click();
+    const panel = page.locator('.outcome');
+    await expect(panel).toContainText('parts of your question remain open');
+    await expect(panel).toContainText('Upstream only.');
+    const details = panel.locator('summary').first();
+    await details.focus();
+    await page.keyboard.press('Enter');
+    await expect(panel.getByText('Counterevidence', { exact:true })).toBeVisible();
+    await expect(panel.locator('img')).toHaveCount(0);
+    await expect(panel.locator('a')).toHaveCount(1);
+    await expect(panel.locator('a')).toHaveAttribute('href', 'https://example.org/lifecycle');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await panel.getByText('When was each source checked?').click();
+    await expect(panel.locator('time')).toHaveText(['2025-02-01 00:00', '2026-01-01 00:00']);
+    await expect(panel.locator('td')).toHaveCount(4);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(posts).toHaveLength(0);
+    await panel.getByRole('button', { name: 'Yes', exact: true }).click();
+    await expect(panel).toContainText('Feedback saved');
+    await panel.getByRole('button', { name: 'Undo' }).click();
+    await expect(panel).toContainText('Feedback removed');
+    expect(posts.map(x => x.reaction)).toEqual(['helpful', null]);
+
+    // Reload the same workspace with an old edition and a concise, complete answer.
+    row.outcome.coverage = 'full';
+    row.outcome.answer = 'It depends on the installed distribution.';
+    row.outcome.risks = ['A vendor may use a different calendar.'];
+    row.earlier_outcomes = [{ expression: 'Prior release', outcome: savedOutcome() }];
+    await page.reload();
+    const primary = page.locator('#record > .outcome');
+    await expect(primary).toContainText(row.outcome.answer);
+    await expect(primary).toContainText(row.outcome.risks[0]);
+    const prior = page.locator('summary').filter({hasText: 'Previous scope:'});
+    await prior.click();
+    const oldPanel = page.locator('details > .outcome');
+    await expect(oldPanel).toContainText('Upstream only.');
+    await expect(oldPanel.getByText('Did this help?')).toHaveCount(0);
+    await expect(primary.locator('#current-finding-0')).toHaveCount(1);
+    await primary.getByText('How can I check a finding?').click();
+    expect(posts).toHaveLength(2);
+    delete row.earlier_outcomes;
+    row.outcome = savedOutcome();
+    row.outcome.coverage = 'unresolved';
+    row.outcome.findings = {};
+    row.outcome.citations = {};
+    row.outcome.questions[0].coverage = 'unresolved';
+    row.outcome.questions[0].claims = [];
+    row.outcome.risks = [];
+    await page.reload();
+    await expect(panel).toContainText('Unresolved');
+    await expect(panel.locator('.finding')).toHaveCount(0);
+    await panel.getByText('What still needs checking (1)').click();
+    await expect(panel).toContainText('Distributor policy');
+    row.outcome = { availability: 'withheld' };
+    await page.reload();
+    await expect(panel).toContainText('cannot currently be displayed');
+    await expect(page.locator('body')).not.toContainText('Upstream only.');
+    row.outcome = savedOutcome();
+    row.outcome.findings[0].kind = 'script';
+    await page.reload();
+    await expect(page.locator('#record')).toContainText('Could not display this edition');
+    expect(posts).toHaveLength(2);
+  });
+}
