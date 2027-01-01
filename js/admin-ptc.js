@@ -359,20 +359,13 @@
         }
         form.append(el('p', 'Supported routes: ' + display(data.routes), 'ptc-note'));
       } else {
-        form.append(el('p', 'Current emergencies override earlier assignments. Policy changes close bound development and protected investigations.', 'ptc-note'));
+        form.append(el('p', 'Emergency stop overrides dispatch settings. Policy changes close protected investigations.', 'ptc-note'));
         controls('Execution', ['emergency_stop', 'companion_dispatch', 'research_execution_enabled', 'research_plan_enabled', 'research_plan_schema'].filter(key => key in data.settings));
         const execution = group('Requests and recovery', data.settings.resources);
         controls('Evidence and advisory review', ['advisory_review_min_priority', 'reuse_public', 'public_age_days', 'public_sources', 'revoked_sources', 'revoked_exa_sources']);
         const tariff = group('Synthetic tariff / micro-USD', data.settings.tariff);
         reads.push(() => ({ resources: execution(), tariff: tariff() }));
         form.append(el('p', 'Supplier billing is managed externally. Source-specific settings are under Source Catalogue.', 'ptc-note'));
-      }
-      if (!intelligence && data.accounts?.length) {
-        table(content, 'Bound development accounts', data.accounts, Object.keys(data.accounts[0]));
-      }
-      if (!intelligence && Object.keys(data.development).length) {
-        const read = group('Current development settings', data.development);
-        reads.push(() => ({ development: read() }));
       }
       finish(() => ({ expected: data.revision, value: Object.assign({}, ...reads.map(read => read())) }));
     }

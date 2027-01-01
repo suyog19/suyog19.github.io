@@ -115,8 +115,8 @@ test('Protected model dispatch follows the saved Admin revision', async ({ page,
     if (request.method() === 'POST') update = request.postDataJSON();
     if (request.url().endsWith('/access')) return route.fulfill({ json: { decisions: [] } });
     return route.fulfill({ json: {
-      revision: update ? 4 : 3, reasons: ['maintenance'], development: {},
-      settings: { resources: {}, tariff: {}, companion_dispatch: Boolean(update) },
+      revision: update ? 4 : 3, reasons: ['maintenance'],
+      settings: { resources: { plan_correction_attempts: 3 }, tariff: { input: 4 }, companion_dispatch: Boolean(update) },
     } });
   });
   await page.getByRole('button', { name: 'Policies', exact: true }).click();
@@ -126,6 +126,10 @@ test('Protected model dispatch follows the saved Admin revision', async ({ page,
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect.poll(() => update?.value.companion_dispatch).toBe(true);
   expect(update.expected).toBe(3);
+  expect(update.value).not.toHaveProperty('development');
+  expect(update.value.resources).toEqual({ plan_correction_attempts: 3 });
+  expect(update.value.tariff).toEqual({ input: 4 });
+  await expect(page.getByText('Current development settings')).toHaveCount(0);
   await expect(toggle).toBeChecked();
 });
 
