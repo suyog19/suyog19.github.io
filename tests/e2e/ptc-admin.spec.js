@@ -188,3 +188,39 @@ test('Intelligence separates DEV readiness, qualification and stop state', async
   await expect(form).toContainText('Companion / Unqualified / Configured on / Ready for a permitted request');
   await expect(form).toContainText('Research review / Qualified / Configured on / Emergency stop active');
 });
+
+test('Supplier keys stay write-only and go to the selected provider', async ({ page, baseURL }) => {
+  const sent = [];
+  const fake = 'fake-secret-in-browser-test';
+  await open(page, baseURL, async route => {
+    const req = route.request();
+    if (!req.url().endsWith('/credentials')) return route.fulfill({ json: { decisions: [] } });
+    if (req.method() === 'POST') sent.push(req.postDataJSON());
+    return route.fulfill({ json: { providers: {
+      openai_responses: { bound: true, revision: 'r1', account_available: true },
+      exa: { bound: sent.length > 0, revision: sent.length ? 'r2' : null, account_available: true },
+    } } });
+  });
+  await page.getByRole('button', { name: 'API keys', exact: true }).click();
+  for (const w of [375, 1440]) {
+    await page.setViewportSize({ width: w, height: 880 });
+    await expect(page.getByLabel('Exa API key')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(page.getByLabel('OpenAI API key')).toBeVisible();
+  }
+  for (const name of ['OpenAI', 'Exa']) {
+    const field = page.getByLabel(name + ' API key');
+    await expect(field).toHaveAttribute('type', 'password');
+    await expect(field).toHaveValue('');
+    await field.fill(fake);
+    await page.getByRole('button', { name: new RegExp(name + ' key$') }).click();
+    await expect(page.locator('#ptc-status')).toContainText('Saved.');
+    await expect(page.getByLabel(name + ' API key')).toHaveValue('');
+    expect(await page.content()).not.toContain(fake);
+    expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(fake);
+  }
+  expect(sent).toEqual([
+    { provider: 'openai_responses', expected: 'r1', key: fake },
+    { provider: 'exa', expected: 'r2', key: fake },
+  ]);
+});

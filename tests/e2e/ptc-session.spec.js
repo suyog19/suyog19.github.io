@@ -131,6 +131,52 @@ test('PTC without a session offers the existing login even when an admin is sign
   await expect(page.locator('#learner-email')).toBeVisible();
 });
 
+for (const width of [375, 1440]) {
+  test('Submit a lifecycle question without choosing a version at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    const state = await platform(page);
+    state.choices = [{ id: 'python', name: 'Python', version: '3.12', implementation: 'CPython' }];
+    await page.goto('/ptc/app/');
+    await login(page);
+    await expect(page.locator('#choice')).toHaveValue('open');
+    const question = 'When does Apache Flink 1.20 maintenance end?';
+    await page.fill('#expression', question);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(page.locator('#scope')).toContainText('Name the technology');
+    const attempts = [];
+    await page.route('**/ptc/investigations', route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      attempts.push(route.request().postDataJSON());
+      return route.fulfill({ status: 503, json: {} });
+    });
+    await page.click('#save');
+    await expect(page.locator('#save')).toBeEnabled();
+    expect(attempts[0]).toMatchObject({ expression: question, technology_id: '', version: '' });
+    expect(attempts[0]).not.toHaveProperty('catalogue_revision');
+
+    await page.click('#save');
+    await expect.poll(() => attempts.length).toBe(2);
+    expect(attempts[1]).toEqual(attempts[0]);
+  });
+
+  test('Ask without a working catalogue at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await platform(page);
+    await page.route('**/ptc/catalogue', route => route.fulfill({ status: 503, json: {} }));
+    await page.goto('/ptc/app/');
+    await login(page);
+    await expect(page.locator('#choice')).toHaveValue('open');
+    await expect(page.locator('#reload')).toBeVisible();
+    await page.fill('#expression', 'Is Node.js still supported?');
+    await expect(page.locator('#save')).toBeEnabled();
+    await page.route('**/ptc/catalogue', route => route.fulfill({ json: { choices: [], catalogue_revision: 22 } }));
+    await page.click('#reload');
+    await expect(page.locator('#expression')).toHaveValue('Is Node.js still supported?');
+    await expect(page.locator('#save')).toBeEnabled();
+
+  });
+}
+
 test('Today keeps the draft version across catalogue changes and detail navigation', async ({ page }) => {
   const state = await platform(page);
   const first = { id: 'python', name: 'Python', version: '3.12', implementation: 'CPython' };
@@ -143,7 +189,7 @@ test('Today keeps the draft version across catalogue changes and detail navigati
   await page.goto('/ptc/app/');
   await login(page);
   const choice = page.locator('#choice');
-  await choice.selectOption({ index: 1 });
+  await choice.selectOption({ index: 2 });
   await page.locator('#expression').fill('Check my upgrade');
 
   async function revisit(choices) {
@@ -153,7 +199,7 @@ test('Today keeps the draft version across catalogue changes and detail navigati
     const loaded = page.waitForResponse('**/ptc/catalogue');
     await page.getByText('Back to Today').click();
     await loaded;
-    await expect(choice.locator('option')).toHaveCount(choices.length);
+    await expect(choice.locator('option')).toHaveCount(choices.length + 1);
     await expect(page.locator('#expression')).toHaveValue('Check my upgrade');
   }
 

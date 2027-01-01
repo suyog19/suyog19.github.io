@@ -7,6 +7,7 @@
     technologies: 'Technology Catalogue',
     sources: 'Source Catalogue',
     intelligence: 'Intelligence Configuration',
+    credentials: 'API keys',
     policies: 'Policies',
     operations: 'Operations',
   };
@@ -23,6 +24,10 @@
     public_age_days: 'Maximum public evidence age (days)',
     companion_dispatch: 'Allow protected Companion and Review models',
     research_execution_enabled: 'Allow protected Research dispatch',
+    public_discovery: 'Search for public technology names with Exa',
+    public_https: 'Read public documents directly over HTTPS',
+    public_exa_contents: 'Read fresh public documents with Exa',
+    public_evidence_terms: 'Reviewed public evidence policy revision',
     effort: 'Reasoning effort', capabilities: 'Tool routes', offline_enabled: 'Offline enabled',
     coverage: 'Coverage', limitations: 'Limitations', technology: 'Technology ID',
     name: 'Display name', location: 'Source location', rights: 'Rights reference',
@@ -329,6 +334,39 @@
       content.append(el('p', 'Saving a record does not qualify new coverage or extend acquisition rights.', 'ptc-note'));
     }
 
+    function credentials(data) {
+      content.append(el('p', 'Keys are write-only. Use a key for the approved account in this environment. Changing a key can interrupt work already in progress.', 'ptc-note'));
+      for (const [provider, name] of Object.entries({ openai_responses: 'OpenAI', exa: 'Exa' })) {
+        const state = data.providers[provider];
+        const form = el('form', '', 'ptc-card');
+        form.autocomplete = 'off';
+        const status = state.bound ? 'Admin key configured' :
+          state.revision ? 'Key saved. Re-enter it after the supplier account is connected.' :
+          state.account_available ? 'Approved account. Using operator custody.' : 'Account unavailable. Re-enter the key after connection to use it.';
+        form.append(el('h3', name), el('p', status, 'ptc-note'));
+        const field = el('label', name + ' API key');
+        const input = el('input');
+        input.type = 'password';
+        input.autocomplete = 'new-password';
+        input.className = 'ptc-api-key';
+        input.spellcheck = false;
+        input.autocapitalize = 'none';
+        input.required = true;
+        field.append(input);
+        form.append(field);
+        const button = action(form, state.revision ? 'Replace ' + name + ' key' : 'Save ' + name + ' key', null, true);
+        button.type = 'submit';
+        form.addEventListener('submit', event => {
+          event.preventDefault();
+          if (button.disabled || !input.value || !form.isConnected) return;
+          const key = input.value;
+          input.value = '';
+          save(button, 'credentials', { provider, expected: state.revision, key });
+        });
+        content.append(form);
+      }
+    }
+
     function settings(data) {
       const intelligence = module === 'intelligence';
       const title = intelligence ? 'Agent routes' : 'Execution and quality controls';
@@ -385,6 +423,10 @@
         form.append(el('p', 'Emergency stop overrides dispatch settings. Policy changes close protected investigations.', 'ptc-note'));
         controls('Execution', ['emergency_stop', 'companion_dispatch', 'research_execution_enabled', 'research_plan_enabled', 'research_plan_schema'].filter(key => key in data.settings));
         const execution = group('Requests and recovery', data.settings.resources);
+        if ('public_discovery' in data.settings) {
+          controls('Public research', ['public_discovery', 'public_https', 'public_exa_contents', 'public_evidence_terms']);
+          form.append(el('p', 'Use a reviewed policy covering public access, limited excerpts, model processing, retention and citations. Configure supplier credentials under API keys. Exclusions and supplier permissions still apply.', 'ptc-note'));
+        }
         controls('Evidence and advisory review', ['advisory_review_min_priority', 'reuse_public', 'public_age_days', 'public_sources', 'revoked_sources', 'revoked_exa_sources']);
         const tariff = group('Synthetic tariff / micro-USD', data.settings.tariff);
         reads.push(() => ({ resources: execution(), tariff: tariff() }));
@@ -403,6 +445,7 @@
           { owner: '', investigation: '', technology: '', version: '', status: '', from: '', to: '' } : null;
       if (criteria) {
         const form = el('form', '', 'ptc-card');
+        form.autocomplete = 'off';
         const read = fields(form, { ...criteria, ...filters });
         const submit = action(form, 'Filter', null, true);
         submit.type = 'submit';
@@ -448,7 +491,8 @@
         const result = await request(base + path, options);
         if (page !== generation) return;
         content.append(el('h2', sections[module]));
-        if (module === 'access') access(result);
+        if (module === 'credentials') credentials(result);
+        else if (module === 'access') access(result);
         else if (module === 'operations') operations(result, filters);
         else if (module === 'technologies' || module === 'sources') catalogue(result);
         else settings(result);
