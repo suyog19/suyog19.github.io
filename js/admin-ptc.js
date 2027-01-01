@@ -11,7 +11,7 @@
     operations: 'Operations',
   };
   const views = {
-    overview: 'Overview', budget: 'Budget authority', investigations: 'Investigations', costs: 'Usage and Costs',
+    overview: 'Overview', investigations: 'Investigations', costs: 'Usage and Costs',
     exceptions: 'Exceptions and Recovery', health: 'System Health', audit: 'Audit History',
   };
   const roles = { companion: 'Companion', research: 'Research', review: 'Review' };
@@ -19,9 +19,8 @@
     userId: 'Platform user ID', emailId: 'Email', user_id: 'User ID', recorded_at: 'Recorded at (UTC)', actor: 'Changed by',
     id: 'Identifier', owner: 'Customer', source: 'Source', version: 'Version',
     max_input_tokens: 'Request size (serialized bytes)', max_output_tokens: 'Output tokens',
-    expires_on: 'Replay expiry (UTC, exclusive)', global_micros: 'Overall budget (micro-USD)',
-    owner_micros: 'Customer budget (micro-USD)', task_micros: 'Investigation budget (micro-USD)',
-    role_micros: 'Agent budget (micro-USD)', public_age_days: 'Maximum public evidence age (days)',
+    expires_on: 'Replay expiry (UTC, exclusive)',
+    public_age_days: 'Maximum public evidence age (days)',
     companion_dispatch: 'Allow protected Companion and Review models',
     research_execution_enabled: 'Allow research under existing execution grants',
     effort: 'Reasoning effort', capabilities: 'Tool routes', offline_enabled: 'Offline enabled',
@@ -76,6 +75,21 @@
       });
     }
 
+    function isCost(key) {
+      return module === 'operations' && view === 'costs' && key.endsWith('_micros');
+    }
+
+    function shownLabel(key) {
+      return label(isCost(key) ? key.slice(0, -7) : key);
+    }
+
+    function shownValue(key, value) {
+      if (isCost(key) && Number.isSafeInteger(value)) {
+        return 'USD ' + (value / 1000000).toFixed(6);
+      }
+      return display(value);
+    }
+
     function table(parent, title, records, columns, command) {
       if (!records?.length) {
         parent.append(el('p', title + ': no records available.', 'ptc-note'));
@@ -88,7 +102,7 @@
       const header = grid.createTHead().insertRow();
       if (command) columns = [...columns, 'action'];
       columns.forEach(key => {
-        const cell = el('th', label(key));
+        const cell = el('th', shownLabel(key));
         cell.scope = 'col';
         header.append(cell);
       });
@@ -98,7 +112,7 @@
         for (const key of columns) {
           const cell = tr.insertCell();
           if (command && key === 'action') command(cell, row);
-          else cell.textContent = display(row[key]);
+          else cell.textContent = shownValue(key, row[key]);
         }
       });
       if (wrap.scrollWidth > wrap.clientWidth) {
@@ -317,7 +331,7 @@
 
     function settings(data) {
       const intelligence = module === 'intelligence';
-      const title = intelligence ? 'Agent routes' : 'Execution, quality and financial controls';
+      const title = intelligence ? 'Agent routes' : 'Execution and quality controls';
       const finish = edit(content, title + ' / Revision ' + data.revision, 'Save changes', 'settings', data.reasons);
       const form = content.querySelector('form');
       form.append(el('p', 'Effective offline dispatch: ' + display(data.effective), 'ptc-note'));
@@ -345,225 +359,15 @@
         }
         form.append(el('p', 'Supported routes: ' + display(data.routes), 'ptc-note'));
       } else {
-        form.append(el('p', 'Current emergencies override earlier assignments. Policy changes close bound development and protected investigations.', 'ptc-note'));
+        form.append(el('p', 'Emergency stop overrides dispatch settings. Policy changes close protected investigations.', 'ptc-note'));
         controls('Execution', ['emergency_stop', 'companion_dispatch', 'research_execution_enabled', 'research_plan_enabled', 'research_plan_schema'].filter(key => key in data.settings));
-        const resources = Object.entries(data.settings.resources);
-        const execution = group('Requests and recovery', Object.fromEntries(resources.filter(([key]) => !key.endsWith('_micros'))));
+        const execution = group('Requests and recovery', data.settings.resources);
         controls('Evidence and advisory review', ['advisory_review_min_priority', 'reuse_public', 'public_age_days', 'public_sources', 'revoked_sources', 'revoked_exa_sources']);
-        const budgets = group('Financial limits (micro-USD)', Object.fromEntries(resources.filter(([key]) => key.endsWith('_micros'))));
         const tariff = group('Synthetic tariff / micro-USD', data.settings.tariff);
-        reads.push(() => ({ resources: { ...execution(), ...budgets() }, tariff: tariff() }));
-        form.append(el('p', 'Spending authority is separate. No new spend is authorized. Source-specific settings are under Source Catalogue.', 'ptc-note'));
-      }
-      if (!intelligence && data.accounts?.length) {
-        table(content, 'Bound development accounts', data.accounts, Object.keys(data.accounts[0]));
-      }
-      if (!intelligence && Object.keys(data.development).length) {
-        const read = group('Current development settings', data.development);
-        reads.push(() => ({ development: read() }));
+        reads.push(() => ({ resources: execution(), tariff: tariff() }));
+        form.append(el('p', 'Supplier billing is managed externally. Source-specific settings are under Source Catalogue.', 'ptc-note'));
       }
       finish(() => ({ expected: data.revision, value: Object.assign({}, ...reads.map(read => read())) }));
-    }
-
-    function budget(data) {
-      const money = value => value == null ? 'Unverified' :
-        'USD ' + (value / 1000000).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
-      const card = (title, css = '') => {
-        const parent = box(content, 'ptc-card ' + css);
-        parent.append(el('h3', title));
-        return parent;
-      };
-      function amounts(parent, values) {
-        const list = el('dl', '', 'ptc-summary');
-        for (const [caption, value] of Object.entries(values)) {
-          const item = box(list, 'ptc-measure');
-          item.append(el('dt', caption), el('dd', money(value)));
-        }
-        parent.append(list);
-      }
-
-      const stage = data.stage;
-      const time = value => new Date(value).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'medium' }) + ' UTC';
-      const headline = card(stage + ' / Standing budget', 'ptc-authority');
-      headline.append(el('p', data.state, 'ptc-budget-state'));
-      amounts(headline, {
-        'Authorized now': data.approved,
-        'Retained bookings': data.committed,
-        'Authority remaining': data.remaining,
-      });
-      headline.append(el('p', 'Bookings include unresolved costs. Neither metering nor closing an investigation releases a booking.', 'ptc-note'));
-
-      const terms = card('Companion and Review');
-      const scope = data.roles.map(role => {
-        const name = label(role.role);
-        const provider = label(role.provider);
-        const calls = data.calls?.[role.role];
-        return name + ' / ' + provider + ' / ' + role.model + ' / ' + role.effort +
-          (role.enabled ? '' : ' (disabled)') + (calls == null ? '' : ' / up to ' + calls + ' calls');
-      });
-      for (const route of scope) terms.append(el('p', route));
-      terms.append(el('p', 'These routes cover Companion and Review. Research and source access require their own execution permissions.', 'ptc-note'));
-      const funding = 'Protected broker: ' + data.broker + '. Funding: ' + data.funding +
-        (data.verified_until ? ' through ' + time(data.verified_until) : '') + '.';
-      terms.append(el('p', funding));
-      if (data.state === 'Unavailable') {
-        terms.append(el('p', 'Stage authority could not be verified. No approval is possible here. Ask the operator to check protected stage custody.', 'ptc-error'));
-        return;
-      }
-      // DEV reserves each operation. Historical starts are attribution only.
-      const shared = stage === 'DEV' && data.gross === null && data.capacity === null;
-      const conditions = data.audience + ' / ' + data.qualification + ' scope. ' +
-        (shared ? 'Eligible investigations share this budget. Each operation needs enough room for its own hold.' :
-          data.runs_left + ' investigations left under the standing limit.');
-      const statusText = data.stopped ? 'Emergency stop is active.' :
-        !data.dispatch ? 'Protected dispatch is disabled.' :
-          !data.calls ? 'Execution authority is unavailable. Check the approved roles and expiry.' :
-            shared ? (data.funding === 'Verified' ? 'Funding verified. Check the remaining authority and fee headroom below.' :
-              'Funding ' + String(data.funding).toLowerCase() + '. No new calls can start.') :
-            data.capacity == null ? 'Funding unverified. No new calls can start.' :
-              data.capacity ? 'Shared capacity for up to ' + data.capacity + ' new investigations. Customer access and other operating controls still apply.' :
-                'No capacity for another complete booking.';
-      terms.append(el('p', conditions), el('p', statusText, 'ptc-note'));
-      if (data.uncertain) {
-        terms.append(el('p', 'Financial recovery is pending. Review unknown effects before relying on headroom.', 'ptc-error'));
-      }
-      terms.append(el('p', 'Recorded end: ' + time(data.until) + '.'));
-      terms.append(el('p', 'Funding is the last verified observation after commitments, not a live account balance.', 'ptc-note'));
-      amounts(terms, {
-        'Provider headroom': data.model_funds, 'Fee headroom': data.fee_funds,
-        ...(shared ? {} : { 'Hold per investigation': data.gross }),
-      });
-      const limits = el('details');
-      limits.append(el('summary', 'Authority and policy limits'));
-      amounts(limits, {
-        'Founder ceiling': data.maximum, 'Overall limit': data.global_limit,
-        'Customer limit': data.owner_limit, 'Investigation limit': data.task_limit,
-        'Agent limit': data.role_limit, ...(shared ? {} : { 'Model allocation': data.task }), 'Remaining fee limit': data.fee_room,
-      });
-      limits.append(el('p', 'Protected authority ends ' + time(data.expires) + '. A budget cannot extend it or change provider permissions.', 'ptc-note'));
-      terms.append(limits);
-      if (data.can_manage) {
-        const editor = card('Manage standing authority');
-        const form = el('form', '', 'ptc-grid');
-        const field = el('label', 'Total budget in USD');
-        const amount = el('input');
-        amount.inputMode = 'decimal';
-        amount.required = true;
-        amount.placeholder = 'Enter total including fees';
-        amount.pattern = '[0-9]+([.][0-9]{1,6})?';
-        field.append(amount);
-        editor.append(el('p', 'Set the total authorized amount for this scope, including any retained bookings. Spending authority is separate from verified funding.', 'ptc-note'), form);
-        const life = el('label', 'Budget end (UTC)');
-        const deadline = el('input');
-        deadline.type = 'datetime-local';
-        deadline.step = '1';
-        deadline.max = data.expires.slice(0, 19);
-        deadline.placeholder = 'Through protected end';
-        const originalEnd = data.approved ? data.until : data.expires;
-        life.append(deadline, el('small', 'If blank: ' + time(originalEnd)));
-        form.append(field, life);
-        const kind = data.history.length ? 'change' : 'approve';
-        editor.append(el('p', 'Founder ceiling: ' + money(data.maximum) + '.', 'ptc-note'));
-        action(form, 'Review budget', null, true).type = 'submit';
-        const remove = data.approved ? action(form, 'Review revocation', () => review('revoke')) : null;
-        if (remove) remove.type = 'button';
-        const confirm = box(editor, 'ptc-review');
-        confirm.hidden = true;
-
-        function review(choice, micros) {
-          const withdraw = choice === 'revoke';
-          const validUntil = deadline.value ? deadline.value + 'Z' : originalEnd;
-          form.hidden = true;
-          confirm.hidden = false;
-          const title = el('h4', withdraw ? 'Revoke standing authority?' : 'Authorize ' + money(micros) + ' in ' + stage + '?');
-          title.tabIndex = -1;
-          confirm.replaceChildren(title);
-          confirm.append(el('p', stage + ' / ' + conditions));
-          for (const route of scope) confirm.append(el('p', route));
-          confirm.append(el('p', funding));
-          confirm.append(el('p', 'The protected scope permits up to ' + money(data.maximum) + '. This decision cannot change that ceiling or the account rights.'));
-          confirm.append(el('p', 'Each operation must meet current eligibility rules. Current provider headroom: ' +
-            money(data.model_funds) + '. Fee headroom: ' + money(data.fee_funds) + '.'));
-          confirm.append(el('p', 'Current status before this decision: ' + statusText, 'ptc-note'));
-          amounts(confirm, {
-            'Current approval': data.approved, 'Proposed total': withdraw ? 0 : micros,
-            'Retained bookings': data.committed, ...(shared ? {} : { 'Next investigation': data.gross }),
-          });
-          if (withdraw) {
-            confirm.append(el('p', 'This ends the standing approval for ' + stage + '. New sends stop. Prior commitments and unresolved calls remain. A new scope needs protected authorization.', 'ptc-error'));
-          } else {
-            const available = Math.max(0, micros - data.committed);
-            confirm.append(el('p', 'Valid through ' + time(validUntil) + '. Remaining authority: ' + money(available) +
-              '. Eligible investigations can start automatically without another approval, subject to funding, current access and policy limits.'));
-            const insufficient = shared ?
-              !(available > 0 && data.unassigned > 0 && data.model_funds > 0 && data.fee_funds > 0 && data.fee_room > 0) :
-              available < data.gross || data.unassigned < data.gross || data.owner_limit < data.gross ||
-              data.task_limit < data.task || data.model_funds == null || data.model_funds < data.task ||
-              data.fee_funds == null || data.fee_funds < data.booking_fee || data.fee_room < data.booking_fee || !data.runs_left;
-            if (insufficient || data.funding !== 'Verified' ||
-              data.stopped || !data.dispatch || !data.calls || data.uncertain) {
-              confirm.append(el('p', 'The proposed amount does not resolve every obstacle to the next investigation.', 'ptc-error'));
-            }
-            if (micros < data.committed) confirm.append(el('p', 'This change also stops further sends on existing bookings. No commitment is released.', 'ptc-error'));
-          }
-          const actions = box(confirm, 'ptc-actions');
-          action(actions, 'Back', () => {
-            confirm.hidden = true;
-            form.hidden = false;
-            amount.focus();
-          });
-          action(actions, withdraw ? 'Revoke authority' : kind === 'approve' ? 'Approve standing budget' : 'Confirm budget change', async click => {
-            const button = click.currentTarget;
-            button.disabled = true;
-            const page = generation;
-            const decision = { action: choice, expected: data.expected };
-            if (!withdraw) {
-              decision.amount_micros = micros;
-              decision.until = validUntil;
-            }
-            try {
-              await request(base + 'budget', { method: 'POST', body: JSON.stringify(decision), redirect: 'error' });
-              if (page === generation) await load(withdraw ? 'Authority revoked. Existing commitments retained.' : 'Standing budget recorded. Review current capacity below.');
-            } catch (error) {
-              if (page !== generation) return;
-              confirm.replaceChildren();
-              if (error.status === 401 || error.status === 403) return failure(error, page);
-              message('Refresh the budget to verify the recorded decision before trying again.', true);
-              action(confirm, 'Refresh budget', () => load()).focus();
-            }
-          }, true);
-          title.focus();
-        }
-
-        form.addEventListener('submit', event => {
-          event.preventDefault();
-          const [units, fraction = ''] = amount.value.split('.');
-          const micros = Number(units + fraction.padEnd(6, '0'));
-          if (!Number.isSafeInteger(micros) || micros <= 0 || micros > data.maximum) {
-            message('Enter a positive USD total up to ' + money(data.maximum) + '.', true);
-            amount.focus();
-            return;
-          }
-          review(kind, micros);
-        });
-      } else {
-        terms.append(el('p', data.state === 'Revoked' ? 'Revocation is final for this authority.' :
-          'Read only. Spending decisions require explicit financial authority in this environment.', 'ptc-note'));
-      }
-
-      const spend = card('Usage and reconciliation');
-      amounts(spend, {
-        'Operation holds': data.held, 'Metered valuation': data.metered, 'Invoice confirmed': data.reconciled,
-      });
-      spend.append(el('p', data.pending + ' awaiting reconciliation / ' + data.uncertain +
-        ' uncertain or breached. Operation holds are inside retained bookings. These figures cannot be added together.', 'ptc-note'));
-      const estimate = el('details');
-      estimate.append(el('summary', 'FM1 planning example / one security-support investigation'),
-        el('p', 'Illustrative DEV estimate: USD 0.12 expected, USD 0.17 buffered. These are forecasts for the reference configuration, before account charges. They cannot fund dispatch.', 'ptc-note'));
-      spend.append(estimate);
-      table(content, 'Budget decisions', data.history.map(item => ({
-        revision: item.revision, action: item.action, amount: money(item.micros), recorded_at: item.at, until: item.until, actor: item.actor,
-      })), ['revision', 'action', 'amount', 'recorded_at', 'until', 'actor']);
     }
 
     function operations(data, filters) {
@@ -571,7 +375,6 @@
       nav.setAttribute('aria-label', 'Operational views');
       navigation(nav, views, view, key => { view = key; load(); });
       content.append(nav);
-      if (view === 'budget') return budget(data);
       const criteria = view === 'audit' ? { actor: '', target: '', action: '' } :
         ['investigations', 'costs', 'exceptions'].includes(view) ?
           { owner: '', investigation: '', technology: '', version: '', status: '', from: '', to: '' } : null;
@@ -592,7 +395,7 @@
         content.append(list);
         for (const [key, value] of Object.entries(data.summary)) {
           const item = box(list);
-          item.append(el('dt', label(key)), el('dd', display(value)));
+          item.append(el('dt', shownLabel(key)), el('dd', shownValue(key, value)));
         }
       }
       if (data.note) content.append(el('p', data.note, 'ptc-note'));
@@ -611,7 +414,7 @@
       const page = generation;
       navigation(modules, sections, module, key => { module = key; load(); });
       message('Loading ' + sections[module] + '...');
-      const path = module === 'operations' ? (view === 'budget' ? 'budget' : 'operations/' + view) : module;
+      const path = module === 'operations' ? 'operations/' + view : module;
       try {
         // Filters can include customer identifiers, so keep them out of access logs.
         const options = { cache: 'no-store', redirect: 'error' };
@@ -626,7 +429,7 @@
         else if (module === 'operations') operations(result, filters);
         else if (module === 'technologies' || module === 'sources') catalogue(result);
         else settings(result);
-        if (module !== 'operations' || !['audit', 'budget'].includes(view)) {
+        if (module !== 'operations' || view !== 'audit') {
           const history = el('details');
           history.append(el('summary', 'Revision and audit history'));
           content.append(history);

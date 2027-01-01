@@ -115,8 +115,8 @@ test('Protected model dispatch follows the saved Admin revision', async ({ page,
     if (request.method() === 'POST') update = request.postDataJSON();
     if (request.url().endsWith('/access')) return route.fulfill({ json: { decisions: [] } });
     return route.fulfill({ json: {
-      revision: update ? 4 : 3, reasons: ['maintenance'], development: {},
-      settings: { resources: {}, tariff: {}, companion_dispatch: Boolean(update) },
+      revision: update ? 4 : 3, reasons: ['maintenance'],
+      settings: { resources: { plan_correction_attempts: 3 }, tariff: { input: 4 }, companion_dispatch: Boolean(update) },
     } });
   });
   await page.getByRole('button', { name: 'Policies', exact: true }).click();
@@ -126,68 +126,44 @@ test('Protected model dispatch follows the saved Admin revision', async ({ page,
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect.poll(() => update?.value.companion_dispatch).toBe(true);
   expect(update.expected).toBe(3);
+  expect(update.value).not.toHaveProperty('development');
+  expect(update.value.resources).toEqual({ plan_correction_attempts: 3 });
+  expect(update.value.tariff).toEqual({ input: 4 });
+  await expect(page.getByText('Current development settings')).toHaveCount(0);
   await expect(toggle).toBeChecked();
 });
 
-test('The founder reviews stage, headroom and obligations before an explicit budget decision', async ({ page, baseURL }) => {
-  const received = [];
-  const budget = {
-    stage: 'DEV', state: 'Awaiting approval', currency: 'USD', dispatch: true, stopped: false,
-    broker: 'Resolved locally', funding: 'Verified', expected: 'a'.repeat(64),
-    roles: ['companion', 'review'].map(role => ({ role, model: 'sample-model', provider: 'test_provider', effort: 'medium', enabled: true })),
-    calls: { companion: 5, review: 4 }, qualification: 'controlled', audience: 'Named customers only',
-    runs_left: 2, capacity: 0, model_funds: 90000000, fee_funds: 180000,
-    global_limit: 100000000, owner_limit: 100000000, task_limit: 42595920, role_limit: 23664400,
-    maximum: 100000000, task: 42595920, gross: 42685920, fee_room: 180000, booking_fee: 90000, unassigned: 100000000,
-    approved: 0, committed: 0, remaining: 0, can_manage: true, until: '2026-12-31T10:00:00Z', expires: '2026-12-31T10:00:00Z',
-    history: [], pending: 0, uncertain: 0, held: 0, metered: null, reconciled: 0,
-  };
+test('Operations shows provider costs and unresolved sends without a wallet', async ({ page, baseURL }) => {
   await open(page, baseURL, route => {
-    const req = route.request();
-    if (!req.url().endsWith('/budget')) return route.fulfill({ json: { decisions: [], tables: {} } });
-    if (req.method() === 'GET') return route.fulfill({ json: budget });
-    received.push(req.postDataJSON());
-    if (received.length === 1) return route.fulfill({ status: 409, json: {} });
-    budget.approved = req.postDataJSON().amount_micros;
-    budget.remaining = budget.approved;
-    budget.state = 'Active';
-    budget.can_manage = false;
-    return route.fulfill({ json: { revision: 1 } });
+    if (!route.request().url().endsWith('/operations/costs')) return route.fulfill({json:{decisions:[],tables:{}}});
+    return route.fulfill({ json: {
+      summary: { environment: 'DEV', known_operating_cost_micros: 13936240, pending_operations: 1, unknown_cost_operations: 1 },
+      note: 'Invoices supersede provider charges and calculated amounts.',
+      tables: { receipts: [
+        { operation: 'recorded-effect', role: 'research', cost_micros: 11919800, cost_basis: 'usage at recorded tariff' },
+        { operation: 'review-effect', role: 'review', cost_micros: 1855415, cost_basis: 'usage at recorded tariff' },
+        { operation: 'companion-effect', role: 'companion', cost_micros: 161025, cost_basis: 'usage at recorded tariff' },
+        { operation: 'unresolved-send', role: 'companion', cost_micros: null, cost_basis: 'pending' }
+      ] }
+    }});
   });
   await page.locator('#ptc-modules').getByRole('button', { name: 'Operations', exact: true }).click();
-  await page.getByRole('button', { name: 'Budget authority' }).click();
+  await expect(page.getByRole('button', { name: 'Budget authority' })).toHaveCount(0);
+  await page.getByRole('button', {name:'Usage and Costs'}).click();
   const panel = page.locator('#ptc-content');
-  await expect(panel).toContainText('Awaiting approval');
-  await expect(panel).toContainText('Unverified');
-  await expect(panel).toContainText('2 investigations left');
-  await expect(panel).toContainText('USD 0.00');
-  const edit = page.getByLabel('Total budget in USD');
-  // A historical start count and a missing whole-case estimate cannot
-  // determine whether the next actual metered operation will fit.
-  Object.assign(budget, { runs_left: 0, capacity: null, gross: null, booking_fee: null, model_funds: 5000000 });
-  await edit.fill('42.685920');
-  const review = page.getByRole('button', { name: 'Review budget' });
-  await review.click();
-  await expect(panel).toContainText('Authorize USD 42.68592 in DEV?');
-  await expect(panel).toContainText('Protected broker: Resolved locally');
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  expect(received).toHaveLength(0);
-  await review.click();
-  await page.getByRole('button', { name: 'Approve standing budget' }).click();
-  await page.getByRole('button', { name: 'Refresh budget' }).click();
-  await expect(panel).not.toContainText('Model allocation');
-  await expect(panel).not.toContainText('Hold per investigation');
-  await expect(panel).toContainText('Each operation needs enough room');
-  await expect(panel).not.toContainText('investigations left');
-  await expect(panel).not.toContainText('Funding unverified');
+  await expect(panel).toContainText('recorded-effect');
+  await expect(panel).toContainText('unresolved-send');
+  await expect(panel).toContainText('pending');
+  await expect(page.getByLabel('Total budget in USD')).toHaveCount(0);
+  await expect(panel).toContainText('USD 13.936240');
+  await expect(panel.getByRole('row').filter({ hasText: 'recorded-effect' })).toContainText('USD 11.919800');
+  await expect(panel.getByRole('row').filter({ hasText: 'unresolved-send' })).toContainText('Unavailable');
+  await expect(panel.getByRole('columnheader', { name: 'Cost', exact: true })).toBeVisible();
+  await expect(panel.getByRole('columnheader', { name: /reservation|hold|balance/i })).toHaveCount(0);
+  await panel.evaluate(node => node.scrollIntoView({ block: 'center' }));
+  await panel.screenshot({ path: test.info().outputPath('cost-evidence.png') });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(panel.getByText(/Each operation needs/)).toBeVisible();
-  expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth)).toBeTruthy();
-  await edit.fill('42.685920');
-  await review.click();
-  await expect(panel).not.toContainText('does not resolve every obstacle');
-  await page.getByRole('button', { name: 'Approve standing budget' }).click();
-  await expect(edit).toHaveCount(0);
-  await expect(panel).toContainText('Read only');
-  expect(received).toEqual(Array(2).fill({ action: 'approve', amount_micros: 42685920, until: budget.expires, expected: budget.expected }));
+  await panel.getByRole('button', { name: 'Filter', exact: true }).click();
+  await expect(panel.getByRole('region', { name: 'Receipts' })).toHaveAttribute('tabindex', '0');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
