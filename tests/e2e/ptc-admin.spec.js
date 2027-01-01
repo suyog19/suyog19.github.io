@@ -159,8 +159,12 @@ test('The founder reviews stage, headroom and obligations before an explicit bud
   const panel = page.locator('#ptc-content');
   await expect(panel).toContainText('Awaiting approval');
   await expect(panel).toContainText('Unverified');
+  await expect(panel).toContainText('2 investigations left');
   await expect(panel).toContainText('USD 0.00');
   const edit = page.getByLabel('Total budget in USD');
+  // A historical start count and a missing whole-case estimate cannot
+  // determine whether the next actual metered operation will fit.
+  Object.assign(budget, { runs_left: 0, capacity: null, gross: null, booking_fee: null, model_funds: 5000000 });
   await edit.fill('42.685920');
   const review = page.getByRole('button', { name: 'Review budget' });
   await review.click();
@@ -171,8 +175,17 @@ test('The founder reviews stage, headroom and obligations before an explicit bud
   await review.click();
   await page.getByRole('button', { name: 'Approve standing budget' }).click();
   await page.getByRole('button', { name: 'Refresh budget' }).click();
+  await expect(panel).not.toContainText('Model allocation');
+  await expect(panel).not.toContainText('Hold per investigation');
+  await expect(panel).toContainText('Each operation needs enough room');
+  await expect(panel).not.toContainText('investigations left');
+  await expect(panel).not.toContainText('Funding unverified');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(panel.getByText(/Each operation needs/)).toBeVisible();
+  expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth)).toBeTruthy();
   await edit.fill('42.685920');
   await review.click();
+  await expect(panel).not.toContainText('does not resolve every obstacle');
   await page.getByRole('button', { name: 'Approve standing budget' }).click();
   await expect(edit).toHaveCount(0);
   await expect(panel).toContainText('Read only');
