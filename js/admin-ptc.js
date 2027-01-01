@@ -22,7 +22,7 @@
     expires_on: 'Replay expiry (UTC, exclusive)',
     public_age_days: 'Maximum public evidence age (days)',
     companion_dispatch: 'Allow protected Companion and Review models',
-    research_execution_enabled: 'Allow research under existing execution grants',
+    research_execution_enabled: 'Allow protected Research dispatch',
     effort: 'Reasoning effort', capabilities: 'Tool routes', offline_enabled: 'Offline enabled',
     coverage: 'Coverage', limitations: 'Limitations', technology: 'Technology ID',
     name: 'Display name', location: 'Source location', rights: 'Rights reference',
@@ -352,10 +352,33 @@
           const read = group(name, data.settings[key], data.choices);
           reads.push(() => ({ [key]: read() }));
         });
-        if (data.research_qualification) {
+        const snapshot = data.intelligence_status;
+        if (snapshot) {
+          const reasons = {
+            available: 'Ready for a permitted request',
+            emergency_stop: 'Emergency stop active',
+            disabled: 'Dispatch disabled',
+            revoked: 'Access revoked',
+            provider_unavailable: 'Provider configuration unavailable',
+            credential_unavailable: 'Credential unavailable',
+            route_unavailable: 'Check provider rights and model settings',
+            qualification_required: 'Qualification required',
+          };
+          form.append(el('h3', snapshot.stage + ' readiness at last read'));
+          Object.entries(snapshot.roles).forEach(([key, state]) => {
+            const [service, role] = key.split('.');
+            const name = role === 'review' ? roles[service] + ' review' : roles[role];
+            const evidence = state.qualified == null ? 'Evidence unavailable'
+              : state.qualified ? 'Qualified' : 'Unqualified';
+            const dispatch = state.enabled ? 'Configured on' : 'Configured off';
+            const reason = reasons[state.reason] || 'Availability unknown';
+            form.append(el('p', [...new Set([name, evidence, dispatch, reason])].join(' / '), 'ptc-note'));
+          });
+          form.append(el('p', 'Each request also checks customer access, consent and source rights.', 'ptc-note'));
+        } else if (data.research_qualification) {
           const status = Object.entries(data.research_qualification)
-            .map(([role, qualified]) => roles[role] + ' / ' + (qualified ? 'Eligible' : 'No matching grant'));
-          form.append(el('p', 'Research role eligibility at last read: ' + status.join(', '), 'ptc-note'));
+            .map(([role, qualified]) => roles[role] + ' / ' + (qualified ? 'Qualified' : 'Qualification unconfirmed'));
+          form.append(el('p', 'Research qualification at last read: ' + status.join(', '), 'ptc-note'));
         }
         form.append(el('p', 'Supported routes: ' + display(data.routes), 'ptc-note'));
       } else {
