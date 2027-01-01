@@ -134,10 +134,15 @@ for (const width of [390, 1440]) {
 for (const route of ['/', '/training/']) {
 test(`long-open ${route} expires with visible keyboard focus at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 844 });
-  await page.clock.install({ time: new Date(new Date(event.end).getTime() - 1000) });
+  // The clock otherwise advances during navigation and can expire the CTA
+  // before the keyboard user has a chance to focus it.
+  const end = Date.parse(event.end);
+  await page.clock.install({ time: new Date(end - 60_000) });
+  await page.clock.pauseAt(new Date(end - 1000));
   await page.goto(route);
   await page.locator('[data-discovery-cta]').scrollIntoViewIfNeeded();
   await page.locator('[data-discovery-cta]').focus();
+  await expect(page.locator('[data-discovery-cta]')).toBeFocused();
   await page.clock.fastForward(1001);
   await expect(page.locator('[data-event-discovery]')).toBeHidden();
   const heading = page.locator('main h1');

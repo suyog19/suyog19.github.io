@@ -152,6 +152,14 @@ test('Operations shows provider costs and unresolved sends without a wallet', as
   await expect(panel).toContainText('pending');
   await expect(page.getByLabel('Total budget in USD')).toHaveCount(0);
   await expect(panel).toContainText('USD 13.936240');
+  await expect(panel.getByRole('row').filter({ hasText: 'recorded-effect' })).toContainText('USD 11.919800');
+  await expect(panel.getByRole('row').filter({ hasText: 'unresolved-send' })).toContainText('Unavailable');
+  await expect(panel.getByRole('columnheader', { name: 'Cost', exact: true })).toBeVisible();
+  await expect(panel.getByRole('columnheader', { name: /reservation|hold|balance/i })).toHaveCount(0);
   await panel.evaluate(node => node.scrollIntoView({ block: 'center' }));
-  await panel.screenshot({path:test.info().outputPath('cost-evidence.png')});
+  await panel.screenshot({ path: test.info().outputPath('cost-evidence.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await panel.getByRole('button', { name: 'Filter', exact: true }).click();
+  await expect(panel.getByRole('region', { name: 'Receipts' })).toHaveAttribute('tabindex', '0');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

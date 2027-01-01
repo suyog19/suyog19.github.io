@@ -75,6 +75,21 @@
       });
     }
 
+    function isCost(key) {
+      return module === 'operations' && view === 'costs' && key.endsWith('_micros');
+    }
+
+    function shownLabel(key) {
+      return label(isCost(key) ? key.slice(0, -7) : key);
+    }
+
+    function shownValue(key, value) {
+      if (isCost(key) && Number.isSafeInteger(value)) {
+        return 'USD ' + (value / 1000000).toFixed(6);
+      }
+      return display(value);
+    }
+
     function table(parent, title, records, columns, command) {
       if (!records?.length) {
         parent.append(el('p', title + ': no records available.', 'ptc-note'));
@@ -87,7 +102,7 @@
       const header = grid.createTHead().insertRow();
       if (command) columns = [...columns, 'action'];
       columns.forEach(key => {
-        const cell = el('th', label(key));
+        const cell = el('th', shownLabel(key));
         cell.scope = 'col';
         header.append(cell);
       });
@@ -97,7 +112,7 @@
         for (const key of columns) {
           const cell = tr.insertCell();
           if (command && key === 'action') command(cell, row);
-          else cell.textContent = display(row[key]);
+          else cell.textContent = shownValue(key, row[key]);
         }
       });
       if (wrap.scrollWidth > wrap.clientWidth) {
@@ -346,8 +361,7 @@
       } else {
         form.append(el('p', 'Current emergencies override earlier assignments. Policy changes close bound development and protected investigations.', 'ptc-note'));
         controls('Execution', ['emergency_stop', 'companion_dispatch', 'research_execution_enabled', 'research_plan_enabled', 'research_plan_schema'].filter(key => key in data.settings));
-        const resources = Object.entries(data.settings.resources);
-        const execution = group('Requests and recovery', Object.fromEntries(resources.filter(([key]) => !key.endsWith('_micros'))));
+        const execution = group('Requests and recovery', data.settings.resources);
         controls('Evidence and advisory review', ['advisory_review_min_priority', 'reuse_public', 'public_age_days', 'public_sources', 'revoked_sources', 'revoked_exa_sources']);
         const tariff = group('Synthetic tariff / micro-USD', data.settings.tariff);
         reads.push(() => ({ resources: execution(), tariff: tariff() }));
@@ -388,10 +402,7 @@
         content.append(list);
         for (const [key, value] of Object.entries(data.summary)) {
           const item = box(list);
-          const isAmount = view === 'costs' && key.endsWith('_micros');
-          const shown = isAmount && Number.isSafeInteger(value)
-            ? 'USD ' + (value / 1000000).toFixed(6) : display(value);
-          item.append(el('dt', label(isAmount ? key.slice(0, -7) : key)), el('dd', shown));
+          item.append(el('dt', shownLabel(key)), el('dd', shownValue(key, value)));
         }
       }
       if (data.note) content.append(el('p', data.note, 'ptc-note'));

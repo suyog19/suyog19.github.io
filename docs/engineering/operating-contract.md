@@ -1,7 +1,5 @@
 # Repository operating contract
 
-**PTC CM-S01–CM-S10 (#96).** Usage and Costs reads attributed supplier receipts, pending charges and reconciliation from the existing protected costs endpoint. The internal funding form, expiry and available balance are retired. Keep billing controls at the supplier. Preserve access checks, independent dispatch settings and recorded historical evidence.
-
 This contract defines the website's development and review practices.
 
 ## Repository and branch model
@@ -53,6 +51,15 @@ secrets and private user data.
 
 One runtime may perform several delivery roles, but it must keep the handoffs and
 review perspectives explicit. Use a fresh context for independent review.
+
+## PTC Admin commercial scope
+
+[Website #802](https://github.com/suyog19/suyog19.github.io/issues/802) implements the
+[PTC CM-S01 through CM-S10 decision](https://github.com/suyog19/personal-technology-companion/issues/96).
+Operations > Usage and Costs reads the protected costs endpoint. Show supplier
+usage, pending effects and reconciliation in USD. Keep missing cost distinct
+from zero. Billing controls belong to the supplier. Preserve independent
+access, dispatch and recovery controls and the historical evidence.
 
 ## Local completion checks
 
