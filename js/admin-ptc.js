@@ -402,7 +402,7 @@
           (role.enabled ? '' : ' (disabled)') + (calls == null ? '' : ' / up to ' + calls + ' calls');
       });
       for (const route of scope) terms.append(el('p', route));
-      terms.append(el('p', 'Model calls only. No search, source acquisition or research execution.', 'ptc-note'));
+      terms.append(el('p', 'These routes cover Companion and Review. Research and source access require their own execution permissions.', 'ptc-note'));
       const funding = 'Protected broker: ' + data.broker + '. Funding: ' + data.funding +
         (data.verified_until ? ' through ' + time(data.verified_until) : '') + '.';
       terms.append(el('p', funding));
@@ -410,10 +410,16 @@
         terms.append(el('p', 'Stage authority could not be verified. No approval is possible here. Ask the operator to check protected stage custody.', 'ptc-error'));
         return;
       }
-      const conditions = data.audience + ' / ' + data.qualification + ' scope / ' + data.runs_left + ' investigations left under the standing limit.';
+      // DEV reserves each operation. Historical starts are attribution only.
+      const shared = stage === 'DEV' && data.gross === null && data.capacity === null;
+      const conditions = data.audience + ' / ' + data.qualification + ' scope. ' +
+        (shared ? 'Eligible investigations share this budget. Each operation needs enough room for its own hold.' :
+          data.runs_left + ' investigations left under the standing limit.');
       const statusText = data.stopped ? 'Emergency stop is active.' :
         !data.dispatch ? 'Protected dispatch is disabled.' :
-          !data.calls ? 'The selected roles do not match the approved scope.' :
+          !data.calls ? 'Execution authority is unavailable. Check the approved roles and expiry.' :
+            shared ? (data.funding === 'Verified' ? 'Funding verified. Check the remaining authority and fee headroom below.' :
+              'Funding ' + String(data.funding).toLowerCase() + '. No new calls can start.') :
             data.capacity == null ? 'Funding unverified. No new calls can start.' :
               data.capacity ? 'Shared capacity for up to ' + data.capacity + ' new investigations. Customer access and other operating controls still apply.' :
                 'No capacity for another complete booking.';
@@ -425,14 +431,14 @@
       terms.append(el('p', 'Funding is the last verified observation after commitments, not a live account balance.', 'ptc-note'));
       amounts(terms, {
         'Provider headroom': data.model_funds, 'Fee headroom': data.fee_funds,
-        'Hold per investigation': data.gross,
+        ...(shared ? {} : { 'Hold per investigation': data.gross }),
       });
       const limits = el('details');
       limits.append(el('summary', 'Authority and policy limits'));
       amounts(limits, {
         'Founder ceiling': data.maximum, 'Overall limit': data.global_limit,
         'Customer limit': data.owner_limit, 'Investigation limit': data.task_limit,
-        'Agent limit': data.role_limit, 'Model allocation': data.task, 'Remaining fee limit': data.fee_room,
+        'Agent limit': data.role_limit, ...(shared ? {} : { 'Model allocation': data.task }), 'Remaining fee limit': data.fee_room,
       });
       limits.append(el('p', 'Protected authority ends ' + time(data.expires) + '. A budget cannot extend it or change provider permissions.', 'ptc-note'));
       terms.append(limits);
@@ -472,16 +478,16 @@
           const title = el('h4', withdraw ? 'Revoke standing authority?' : 'Authorize ' + money(micros) + ' in ' + stage + '?');
           title.tabIndex = -1;
           confirm.replaceChildren(title);
-          confirm.append(el('p', stage + ' / Companion and Review models only / ' + conditions));
+          confirm.append(el('p', stage + ' / ' + conditions));
           for (const route of scope) confirm.append(el('p', route));
           confirm.append(el('p', funding));
           confirm.append(el('p', 'The protected scope permits up to ' + money(data.maximum) + '. This decision cannot change that ceiling or the account rights.'));
-          confirm.append(el('p', 'This limit covers only the customer and model scope shown here. Current provider headroom: ' +
+          confirm.append(el('p', 'Each operation must meet current eligibility rules. Current provider headroom: ' +
             money(data.model_funds) + '. Fee headroom: ' + money(data.fee_funds) + '.'));
           confirm.append(el('p', 'Current status before this decision: ' + statusText, 'ptc-note'));
           amounts(confirm, {
             'Current approval': data.approved, 'Proposed total': withdraw ? 0 : micros,
-            'Retained bookings': data.committed, 'Next investigation': data.gross,
+            'Retained bookings': data.committed, ...(shared ? {} : { 'Next investigation': data.gross }),
           });
           if (withdraw) {
             confirm.append(el('p', 'This ends the standing approval for ' + stage + '. New sends stop. Prior commitments and unresolved calls remain. A new scope needs protected authorization.', 'ptc-error'));
@@ -489,11 +495,13 @@
             const available = Math.max(0, micros - data.committed);
             confirm.append(el('p', 'Valid through ' + time(validUntil) + '. Remaining authority: ' + money(available) +
               '. Eligible investigations can start automatically without another approval, subject to funding, current access and policy limits.'));
-            const modelRoom = data.model_funds != null && data.model_funds >= data.task;
-            const feeRoom = data.fee_funds != null && data.fee_funds >= data.booking_fee && data.fee_room >= data.booking_fee;
-            if (available < data.gross || data.unassigned < data.gross || data.owner_limit < data.gross ||
-              data.task_limit < data.task || !modelRoom || !feeRoom || data.funding !== 'Verified' ||
-              data.stopped || !data.dispatch || !data.calls || !data.runs_left || data.uncertain) {
+            const insufficient = shared ?
+              !(available > 0 && data.unassigned > 0 && data.model_funds > 0 && data.fee_funds > 0 && data.fee_room > 0) :
+              available < data.gross || data.unassigned < data.gross || data.owner_limit < data.gross ||
+              data.task_limit < data.task || data.model_funds == null || data.model_funds < data.task ||
+              data.fee_funds == null || data.fee_funds < data.booking_fee || data.fee_room < data.booking_fee || !data.runs_left;
+            if (insufficient || data.funding !== 'Verified' ||
+              data.stopped || !data.dispatch || !data.calls || data.uncertain) {
               confirm.append(el('p', 'The proposed amount does not resolve every obstacle to the next investigation.', 'ptc-error'));
             }
             if (micros < data.committed) confirm.append(el('p', 'This change also stops further sends on existing bookings. No commitment is released.', 'ptc-error'));
