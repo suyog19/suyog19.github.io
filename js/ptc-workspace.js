@@ -395,6 +395,16 @@
     next();
   }
 
+  // Keep saved prose as text. Only the checked source controls create links.
+  function answerParagraphs(panel, answer) {
+    for (const paragraph of answer.split(/\r?\n\s*\r?\n/)) {
+      const text = paragraph
+        .replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/gi, '$1')
+        .replace(/\*\*([^*\n]+)\*\*/g, '$1');
+      if (text.trim()) panel.append(node('p', text));
+    }
+  }
+
   // Only application-owned components are mounted. Source text is inert even
   // when it resembles HTML, a command or a protocol handler.
   function evidenceLink(source) {
@@ -522,7 +532,7 @@
     if (outcome.availability === 'limited') {
       panel.append(node('p', 'Some evidence is unavailable for display. The findings below cover only part of your request.'));
     }
-    if (outcome.answer) panel.append(node('p', outcome.answer));
+    if (outcome.answer) answerParagraphs(panel, outcome.answer);
     // Checks can include an unserved customer request in its original wording.
     points(panel, 'What remains unanswered', outcome.checks);
     if (outcome.checked_at) panel.append(node('small', 'Research concluded ' + outcome.checked_at.slice(0, 10) + ' UTC. This is a saved assessment.'));
@@ -588,7 +598,15 @@
     }
     // A standalone fact can appear to answer a decision the checks left
     // open. Show the actual scope and gaps before any individual findings.
-    panel.append(topics, claims);
+    // Keep the single checked finding with its qualifications and sources.
+    // The open checks above still govern the scope of this partial answer.
+    if (outcome.availability === 'available' && outcome.coverage === 'partial' &&
+        !outcome.answer && entries.length === 1 && outcome.questions.length === 1 &&
+        outcome.questions[0].claims.includes(Number(entries[0][0]))) {
+      panel.append(claims, topics);
+    } else {
+      panel.append(topics, claims);
+    }
     points(panel, 'Outside this investigation', outcome.exclusions);
     const dates = Object.values(outcome.citations);
     if (new Set(dates.map(item => item.observed_at)).size > 1) {

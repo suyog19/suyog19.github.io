@@ -406,7 +406,11 @@ for (const width of [320, 390, 768, 1440]) {
     await expect(panel.locator('.topic')).toBeVisible();
     await expect(panel.getByText('Distributor policy')).toBeVisible();
     await expect(panel).toContainText('Upstream only.');
-    await expect(panel.locator('.topic')).toBeInViewport();
+    const order = await panel.locator('h4, .finding, .topic').allTextContents();
+    expect(order.indexOf('What remains unanswered')).toBeGreaterThanOrEqual(0);
+    const finding = order.findIndex(text => text.includes(partial.findings[0].statement));
+    expect(finding).toBeGreaterThan(order.indexOf('What remains unanswered'));
+    expect(finding).toBeLessThan(order.findIndex(text => text.includes('Distributor policy')));
     await capture('partial');
     await fits();
     await panel.getByText('Sources and dates', { exact: true }).click();
@@ -437,6 +441,12 @@ for (const width of [320, 390, 768, 1440]) {
     await page.locator('#history a:visible').filter({ hasText: complete.questions[0].objective[0] }).click();
     await expect(panel.getByText(complete.answer)).toBeVisible();
     await expect(panel.getByText(complete.assumptions[0])).toBeVisible();
+    const formatted = '**October 2028** is projected.\n\nSee [the calendar](https://example.org/schedule).';
+    state.details.complete.outcome.answer = formatted;
+    await page.reload();
+    await expect(panel.locator('p').getByText('October 2028 is projected.', { exact: true })).toBeVisible();
+    await expect(panel.getByText('See the calendar.', { exact: true })).toBeVisible();
+    await expect(panel.locator('a[href="https://example.org/schedule"]')).toHaveCount(0);
     await capture('full');
     state.details.complete.outcome = {
       ...savedOutcome(), answer: 'If you use upstream packages, check their calendar before deciding.',
@@ -455,6 +465,7 @@ for (const width of [320, 390, 768, 1440]) {
     await page.reload();
     await expect(panel).toContainText('cannot currently be displayed');
     await expect(page.locator('body')).not.toContainText(complete.answer);
+    await expect(panel).not.toContainText('October 2028 is projected.');
     await expect(page.getByRole('button', { name: 'Refine this request' })).toBeVisible();
     await expect(page.locator('#record')).not.toContainText('Open Sources and dates');
     await capture('withheld');
