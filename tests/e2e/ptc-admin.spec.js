@@ -167,3 +167,24 @@ test('Operations shows provider costs and unresolved sends without a wallet', as
   await expect(panel.getByRole('region', { name: 'Receipts' })).toHaveAttribute('tabindex', '0');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test('Intelligence separates DEV readiness, qualification and stop state', async ({ page, baseURL }) => {
+  await open(page, baseURL, route => {
+    expect(route.request().method()).toBe('GET');
+    if (route.request().url().endsWith('/access')) return route.fulfill({ json: { decisions: [] } });
+    const routeSettings = { model: 'local-test', effort: 'medium' };
+    return route.fulfill({ json: {
+      revision: 3, reasons: ['maintenance'], choices: {}, routes: {},
+      settings: { companion: routeSettings, review: routeSettings, research: routeSettings },
+      intelligence_status: { stage: 'DEV', roles: {
+        'companion.companion': { qualified: false, enabled: true, reason: 'available' },
+        'research.review': { qualified: true, enabled: true, reason: 'emergency_stop' },
+      } },
+    } });
+  });
+  await page.getByRole('button', { name: 'Intelligence Configuration', exact: true }).click();
+  const form = page.locator('#ptc-content form');
+  await expect(form).toContainText('DEV readiness at last read');
+  await expect(form).toContainText('Companion / Unqualified / Configured on / Ready for a permitted request');
+  await expect(form).toContainText('Research review / Qualified / Configured on / Emergency stop active');
+});
