@@ -84,14 +84,15 @@
 
   function explain() {
     const item = catalogue?.choices[choice.value];
-    if (item) selected = item;
+    const open = choice.value === 'open';
+    if (item || open) selected = item;
     byId('scope').textContent = item ? [
       item.description, item.coverage, item.limitations, item.reference
     ].filter(Boolean).map(text => /[.!?]$/.test(text) ? text : text + '.').join(' ') :
-      catalogue.choices.length ? 'Your previous selection is unavailable. Choose another technology and version.' :
-      'No supported version is available. Keep your wording here and reload the catalogue.';
-    save.disabled = !item;
-    byId('reload').hidden = Boolean(item);
+      open ? 'Name the technology in your question. Include a version if it matters.' :
+      'Your previous selection is unavailable. Choose another option to continue.';
+    save.disabled = !item && !open;
+    byId('reload').hidden = Boolean(item) || (open && catalogue.choices.length > 0);
   }
 
   function loadChoices() {
@@ -105,25 +106,32 @@
     call('/ptc/catalogue', data => {
       if (current !== navigation) return;
       catalogue = data;
-      choice.replaceChildren(...data.choices.map((item, index) =>
+      choice.replaceChildren(new Option('Use my question', 'open'), ...data.choices.map((item, index) =>
         new Option(item.name + ' ' + item.version + ' / ' + item.implementation, index)));
       // A catalogue refresh can reorder or withdraw versions while a draft is open.
       if (selected) {
-        choice.selectedIndex = data.choices.findIndex(item =>
+        const index = data.choices.findIndex(item =>
           item.id === selected.id && item.version === selected.version);
+        choice.selectedIndex = index < 0 ? -1 : index + 1;
       }
       explain();
       if (retrying && document.activeElement === choice && !choice.options.length) byId('reload').focus();
     }, () => {
       if (current !== navigation) return;
-      byId('scope').textContent = 'Catalogue unavailable. Your wording is still here.';
+      if (!selected) {
+        catalogue = { choices: [] };
+        choice.replaceChildren(new Option('Use my question', 'open'));
+        explain();
+      } else {
+        byId('scope').textContent = 'Reload to check your saved selection.';
+      }
       byId('reload').hidden = false;
       if (retrying && document.activeElement === choice) byId('reload').focus();
     });
   }
 
   function scope(row) {
-    return row.technology + ' ' + row.version;
+    return row.technology ? [row.technology, row.version].filter(Boolean).join(' ') : 'From your question';
   }
 
   function when(row) {
@@ -679,7 +687,7 @@
     const fields = node('dl', '');
     const metadata = [
       ['Technology', scope(row)],
-      ['Catalogue revision', row.catalogue_revision],
+      ['Catalogue revision', row.technology_id ? row.catalogue_revision : 'No selection'],
       ['Saved', when(row)],
       ['Investigation ID', row.investigation_id],
     ];
@@ -762,10 +770,10 @@
     event.preventDefault();
     if (save.disabled || !session) return;
     const values = new FormData(form);
-    const item = catalogue.choices[choice.value];
+    const item = catalogue?.choices[choice.value];
     const submission = {
-      expression: values.get('expression'), technology_id: item.id, version: item.version,
-      catalogue_revision: catalogue.catalogue_revision,
+      expression: values.get('expression'), technology_id: item?.id ?? '', version: item?.version ?? '',
+      ...(item ? { catalogue_revision: catalogue.catalogue_revision } : {}),
       context: values.get('context'), relationships: values.getAll('relationship'),
     };
     // Keep the same key if the acknowledgement was lost. A successful save

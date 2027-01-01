@@ -69,6 +69,7 @@
   border-radius: .3rem;
 }
 #admin-ptc-panel .ptc-toggle { display: flex; align-items: center; gap: .45rem; min-height: 2.75rem; }
+#admin-ptc-panel input.ptc-api-key { margin-bottom: 1rem; }
 #admin-ptc-panel input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--ptc-accent); }
 #admin-ptc-panel .ptc-table { overflow-x: auto; max-width: 100%; margin-block: .6rem 1.35rem; }
 #admin-ptc-panel table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: .88rem; }
