@@ -1,5 +1,7 @@
 # Repository operating contract
 
+**PTC CM-S01–CM-S10 (#96).** Usage and Costs reads attributed supplier receipts, pending charges and reconciliation from the existing protected costs endpoint. The internal funding form, expiry and available balance are retired. Keep billing controls at the supplier. Preserve access checks, independent dispatch settings and recorded historical evidence.
+
 This contract defines the website's development and review practices.
 
 ## Repository and branch model
